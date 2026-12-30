@@ -5,12 +5,38 @@ on:
     tags: ['v*']
   pull_request:
   workflow_dispatch:
+  release:
+    types: [published]
 
 permissions:
   contents: read
 
 jobs:
+  client-regressions:
+    if: github.event_name == 'release' || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v'))
+    runs-on: macos-15
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name && format('refs/tags/{0}', github.event.release.tag_name) || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check World Builder, LLM Studio and zshart
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name || github.ref_name }}
+        run: python3 tests/client_regressions.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: client-regressions
+          path: build/reports/client-regressions.json
+          if-no-files-found: error
+
   verify:
+    if: github.event_name != 'release'
     runs-on: macos-15
     timeout-minutes: 40
     outputs:
@@ -95,7 +121,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    needs: verify
+    needs: [verify, client-regressions]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && needs.verify.outputs.published != 'true'
     runs-on: ubuntu-latest
     permissions:
