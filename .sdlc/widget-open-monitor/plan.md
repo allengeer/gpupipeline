@@ -22,3 +22,6 @@ WidgetKit controls dimming and refresh. Preserve scheduling and use contrast and
 - Assert 3.7 of 32 GiB yields 12%, zero usage is 0%, unlimited shows No limit without a gauge, missing data shows Unavailable, and 125% fills only 100%. Check loading fallback. Run Python discovery with compiled Swift harness, Swift release build and Xcode desktop build.
 - Inspect all three sizes in colour and monochrome with idle, loading, running, paused, offline, stale, unlimited and over-budget fixtures. Check clipping, legibility, VoiceOver readings, distinct metrics and queue details.
 - In a staged app test each widget size, cold launch, repeated clicks, minimised or closed main window and foreground editor. Require one focused main window and preserved edits. Check About and update controls remain accessible.
+
+## Release metadata
+The user requested release after implementation approval. For updater detection bump pyproject.toml, SwiftClient/GPUPipelineDesktop.xcodeproj/project.pbxproj and scripts/package_macos.sh to 0.5.1 build 7. Verify consistent installed versions and upgrade from 0.5.0. No signing or workflow changes.

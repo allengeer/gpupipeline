@@ -127,7 +127,7 @@ private struct GPUPipelineWidgetView: View {
     private var readings: some View {
         let gpu = entry.metrics.gpuUtilizationPercent.map { String(format: "%.0f%%", $0) } ?? "—"
         let pressure = entry.metrics.memoryPressure
-        return HStack(spacing: 4) {
+        return HStack(spacing: small ? 2 : 4) {
             Text("GPU").foregroundStyle(muted)
             Text(gpu).bold().monospacedDigit()
                 .accessibilityLabel(gpu == "—" ? "GPU utilization unavailable" : "GPU utilization " + gpu)
@@ -137,6 +137,7 @@ private struct GPUPipelineWidgetView: View {
                 .foregroundStyle(pressure == .warning || pressure == .critical ? amber : .white)
         }
         .font(.system(size: small ? 10 : 12))
+        .minimumScaleFactor(0.9)
     }
 
     private var backdrop: some View {
@@ -179,6 +180,7 @@ private struct GPUPipelineWidgetView: View {
                     age.layoutPriority(1)
                 }
                 .font(.system(size: small ? 10 : 11, weight: .medium))
+                .minimumScaleFactor(0.85)
                 .foregroundStyle(muted)
                 .padding(.top, 3)
                 if large { queue }
