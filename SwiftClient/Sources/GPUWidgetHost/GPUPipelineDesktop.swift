@@ -20,6 +20,7 @@ final class UpdateController: NSObject, NSApplicationDelegate, ObservableObject 
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
+        if urls.contains(where: { $0.absoluteString == "gpupipeline://monitor" }) { openMonitor() }
         if urls.contains(where: { $0.absoluteString == "gpupipeline://about" }) { showAbout() }
     }
 

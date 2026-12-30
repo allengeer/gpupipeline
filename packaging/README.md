@@ -8,7 +8,7 @@ Control-click the desktop, choose **Edit Widgets**, search for **GPU Pipeline**,
 
 ## Updates
 
-Click the widget or choose **About GPU Pipeline** from the butler menu to see the installed version, build number, release notes and update controls. **Check for Updates…** also appears directly in the menu.
+Click the widget to open or bring forward GPU Pipeline Monitor. Choose **About GPU Pipeline** from the menu bar to see the installed version, build number, release notes and update controls. **Check for Updates…** also appears directly in the menu.
 
 Starting with 0.3.3, the app checks GitHub Releases on launch when due and every six hours while running, including prereleases with a matching Apple Silicon installer. Failed automatic checks retry hourly. **Remind Me Later** defers until the next check. **Skip This Version** hides only that version. Manual checks ignore skips. Turn off **Check Automatically** to disable background checks.
 

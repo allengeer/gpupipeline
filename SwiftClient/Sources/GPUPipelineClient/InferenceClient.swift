@@ -408,6 +408,44 @@ public struct InferenceClient: Sendable {
     }
 }
 
+/// Model estimates are scheduler reservations, not measured system RAM.
+public struct ModelMemoryReading: Sendable {
+    public let used: Int?
+    public let budget: Int?
+
+    public init(status: [String: Any], modelBytes: (String) -> Int? = { _ in nil }) {
+        budget = (status["memory_budget_bytes"] as? Int).flatMap { $0 >= 0 ? $0 : nil }
+        if status["estimated_model_bytes"] != nil {
+            used = PipelineMetrics(status: status).estimatedModelBytes
+            return
+        }
+        // Older services only reported model names. Never display a partial sum.
+        guard let residents = status["resident_models"] as? [String] else {
+            used = nil
+            return
+        }
+        var names = Set(residents)
+        if let loading = status["loading_model"] as? String { names.insert(loading) }
+        var total = 0
+        for name in names {
+            guard let bytes = modelBytes(name), bytes >= 0, bytes <= Int.max - total else {
+                used = nil
+                return
+            }
+            total += bytes
+        }
+        used = total
+    }
+
+    public var fraction: Double? {
+        guard let used, let budget, budget > 0 else { return nil }
+        return Double(used) / Double(budget)
+    }
+
+    public var fill: Double? { fraction.map { min(1, $0) } }
+    public var percentage: String? { fraction.map { String(format: "%.0f%%", 100 * $0) } }
+}
+
 /// Optional service readings. A missing utilization reading is distinct from an idle GPU.
 public struct PipelineMetrics: Sendable {
     public enum Pressure: String, Sendable {

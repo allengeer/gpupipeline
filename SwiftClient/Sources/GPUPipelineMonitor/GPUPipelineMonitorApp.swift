@@ -2,16 +2,91 @@ import AppKit
 import SwiftUI
 import GPUPipelineClient
 
+// Reopening from the widget must target Monitor even when the editor is key.
+@MainActor
+private final class MonitorDelegate: NSObject, NSApplicationDelegate {
+    var openWindow: OpenWindowAction?
+    weak var monitor: NSWindow?
+
+    func focus(_ window: NSWindow) {
+        if window.isMiniaturized { window.deminiaturize(nil) }
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if let monitor, monitor.isVisible || monitor.isMiniaturized {
+            focus(monitor)
+            return false
+        }
+        guard let openWindow else { return true }
+        openWindow(id: "monitor")
+        return false
+    }
+}
+
+// Track the actual scene window without relying on titles or window ordering.
+private struct MonitorAnchor: NSViewRepresentable {
+    let delegate: MonitorDelegate
+    final class Anchor: NSView {
+        weak var delegate: MonitorDelegate?
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let window else { return }
+            delegate?.monitor = window
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let window = self.window else { return }
+                self.delegate?.focus(window)
+            }
+        }
+    }
+
+    func makeNSView(context: Context) -> Anchor {
+        let anchor = Anchor()
+        anchor.delegate = delegate
+        return anchor
+    }
+    func updateNSView(_ view: Anchor, context: Context) {}
+}
+
+private struct MonitorWindowAccess: ViewModifier {
+    @Environment(\.openWindow) private var openWindow
+    let delegate: MonitorDelegate
+
+    func body(content: Content) -> some View {
+        content.onAppear {
+            let initialScene = delegate.openWindow == nil
+            delegate.openWindow = openWindow
+            // macOS may restore only the editor on a cold launch.
+            if initialScene {
+                DispatchQueue.main.async {
+                    if let window = delegate.monitor {
+                        delegate.focus(window)
+                    } else {
+                        openWindow(id: "monitor")
+                    }
+                }
+            }
+        }
+    }
+}
+
 @main
 struct GPUPipelineMonitorApp: App {
+    @NSApplicationDelegateAdaptor(MonitorDelegate.self) private var delegate
+
     var body: some Scene {
-        WindowGroup("GPU Pipeline") {
+        Window("GPU Pipeline", id: "monitor") {
             MonitorView()
+                .background(MonitorAnchor(delegate: delegate))
+                .modifier(MonitorWindowAccess(delegate: delegate))
                 .frame(minWidth: 620, idealWidth: 760, minHeight: 680, idealHeight: 800)
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
-        Window("Image Editor", id: "image-editor") { ImageEditor() }
+        Window("Image Editor", id: "image-editor") {
+            ImageEditor().modifier(MonitorWindowAccess(delegate: delegate))
+        }
     }
 }
 
