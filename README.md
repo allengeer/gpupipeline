@@ -22,6 +22,22 @@ Each request's weight is `1 + max(priority, 0) + age_seconds * aging_points_per_
 
 This short-horizon heuristic handles common model-locality wins without exhaustively searching every queue permutation. `lookahead_requests` and the aging rate can be adjusted through `PipelineConfig` when embedding the Python library.
 
+## Retrieval benchmark on Apple M4 Max
+
+GPU Pipeline's default scheduler delivered **1.97× the throughput of first-in, first-out (FIFO) scheduling** across five synthetic workloads using real Qwen3 embedding and reranking models. Each policy processed the same 120 requests. Reusing the loaded model reduced loads from 84 to 40 and total time from 50.35 to 25.61 seconds **(49.1% less time)**.
+
+| Workload | FIFO | Default scheduler | Speedup |
+| --- | ---: | ---: | ---: |
+| Help desk | 3.388 s | 1.322 s | 2.56× |
+| Store search | 2.916 s | 1.247 s | 2.34× |
+| Code search | 2.289 s | 1.232 s | 1.86× |
+| Legal archive | 2.336 s | 1.288 s | 1.81× |
+| Newsroom batch | 1.279 s | 1.296 s | 0.99× |
+
+Times are medians of four six-request batches per policy. Interleaved jobs benefited most. The newsroom batch already grouped requests by model and ran about 1% slower with the default scheduler. These measurements isolate scheduling within GPU Pipeline on one Mac.
+
+[See all 240 request timings, test conditions and reproduction code](https://github.com/allengeer/gpupipeline/wiki/Retrieval-Experiment).
+
 ## Start the service
 
 Install the package in a Python 3.11+ environment:
