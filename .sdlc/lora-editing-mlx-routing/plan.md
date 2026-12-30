@@ -25,3 +25,7 @@ Use weight-free fixtures for first, second, absent, duplicate, empty and switche
 Concurrent release-client-regression edits appeared in the original checkout. Work continued in a separate worktree on feature/issues-22-23 based on the accepted design and plan, excluding those unrelated changes. No planned source file or scope changes. The adapter catalog lives beside config.json in loras.json so scanning and categorization do not rewrite existing model definitions.
 
 Build checks completed with SwiftPM release, local ad-hoc Xcode desktop and widget compilation, Python compileall and shell syntax checks. Formal tests, real MLX and 9B inference, UI interaction, signing, notarization and upgrade proof remain pending.
+
+## Verification corrections
+
+Review required content-based move detection even if the old filename is reused, unambiguous family inference and per-alias preset strengths. GitHub run 52810021132 also exposed a transient permission error on a signal-zero process-group probe after successful termination in the cancellation suite. Within the planned runtime and cancellation files, retry only this probe within its existing deadline. Preserve quarantine for persistent denial and failed termination. Add deterministic tests for both outcomes and rerun the suite.

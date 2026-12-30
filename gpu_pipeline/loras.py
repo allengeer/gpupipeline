@@ -16,15 +16,20 @@ FAMILIES = ("klein-4b", "klein-9b", "klein-base-9b")
 
 def family(name):
     text = re.sub("[^a-z0-9]", "", name.lower())
-    for key in FAMILIES:
-        if key.replace("-", "") in text:
-            return key
-    return ""
+    matches = [key for key in FAMILIES if key.replace("-", "") in text]
+    return matches[0] if len(matches) == 1 else ""
 
 
 def digest(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def matches_file(path, key):
+    try:
+        return not path.is_symlink() and path.is_file() and digest(path) == key
+    except OSError:
+        return False
 
 
 def number(value, low, high, label):
@@ -85,7 +90,8 @@ class Catalog:
                         continue
                     key = digest(path)
                     if key in rows:
-                        if not Path(rows[key]["path"]).is_file():
+                        previous = Path(rows[key]["path"])
+                        if previous != path and not matches_file(previous, key):
                             rows[key] = dict(rows[key], path=str(path))
                             warnings.append(f"Moved: {path}")
                         continue
@@ -133,10 +139,11 @@ class Catalog:
                     temp.unlink(missing_ok=True)
                 self.rows = saved
                 return self.query()
-            models = [dict(name=m.name, family=supported(m), default_id=self.defaults.get(m.name))
+            models = [dict(name=m.name, family=supported(m), default_id=self.defaults.get(m.name),
+                           default_strength=m.lora_scale)
                       for m in self.models.values()]
             return dict(revision=token, warnings=warnings, models=models,
-                        adapters=[dict(r, missing=not Path(r["path"]).is_file()) for r in rows.values()])
+                        adapters=[dict(r, missing=not matches_file(Path(r["path"]), r["id"])) for r in rows.values()])
 
     def resolve(self, cfg, context, *, verify_files=True):
         rows = self.snapshot()

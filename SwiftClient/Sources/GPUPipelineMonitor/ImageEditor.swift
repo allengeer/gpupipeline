@@ -139,7 +139,7 @@ struct ImageEditor: View {
                             .font(.caption).foregroundStyle(.secondary)
                         if let id = checkpoint?.default_id, let preset = adapter(id) {
                             Button("Add preset · " + preset.name) {
-                                recipe.stages[selected].layers.append(Layer(id: id, strength: preset.strength))
+                                recipe.stages[selected].layers.append(Layer(id: id, strength: checkpoint?.default_strength ?? preset.strength))
                             }.disabled(dirty || preset.missing || preset.family != checkpoint?.family ||
                                        recipe.stages[selected].layers.contains { $0.id == id })
                         }

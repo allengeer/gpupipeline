@@ -100,6 +100,15 @@ def _stop_worker(process: subprocess.Popen[bytes]) -> None:
                         os.killpg(process.pid, 0)
                     except ProcessLookupError:
                         return
+                    except PermissionError:
+                        # macOS can briefly deny a probe while reaping the last
+                        # descendant. Never infer exit or escalate on denial.
+                        if time.monotonic() + 0.02 >= deadline:
+                            raise
+                        time.sleep(0.02)
+                        if time.monotonic() >= deadline:
+                            raise
+                        continue
                 time.sleep(0.02)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise WorkerShutdownError(f"Could not stop worker {process.pid}") from exc

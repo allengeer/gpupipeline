@@ -441,6 +441,7 @@ public struct AdapterCatalog: Decodable, Sendable {
     public struct Checkpoint: Decodable, Sendable {
         public let name, family: String
         public let default_id: String?
+        public let default_strength: Double?
     }
     public struct Adapter: Decodable, Identifiable, Sendable {
         public let id, path, hint: String

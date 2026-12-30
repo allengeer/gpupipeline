@@ -88,3 +88,36 @@ class AdapterTests(unittest.TestCase):
                 self.assertEqual(len(result["applied"]), n)
                 self.assertEqual(result["recipe"]["image_paths"], refs)
                 self.assertTrue(all(Path(ref).read_bytes() == b"original" for ref in refs))
+
+    def test_move_then_replace_original_path(self):
+        source = self.root / "pencil1.safetensors"
+        moved = source.rename(self.root / "z-moved.safetensors")
+        source.write_bytes((self.root / "pencil2.safetensors").read_bytes())
+        original = self.ids[0]
+        self.assertTrue(next(row for row in self.catalog.query()["adapters"]
+                             if row["id"] == original)["missing"])
+        preview = self.catalog.query([self.root])
+        self.catalog.query([self.root], [{"id": original}], preview["revision"])
+        saved = self.catalog.resolve(self.cfg, {"loras": [{"id": original}]})[0]
+        self.assertEqual(saved["path"], str(moved))
+        self.assertEqual(saved["strength"], 0.6)
+
+    def test_conflicting_families_need_confirmation(self):
+        path = self.root / "conflict.safetensors"
+        header = json.dumps({"lora_A.weight": {}, "lora_B.weight": {},
+                             "__metadata__": {"ss_base_model_version": "klein-4b",
+                                              "base_model": "klein-base-9b"}}).encode()
+        path.write_bytes(len(header).to_bytes(8, "little") + header)
+        row = next(r for r in self.catalog.query([self.root])["adapters"] if r["path"] == str(path))
+        self.assertEqual(row["family"], "")
+
+    def test_alias_presets_are_independent_of_shared_catalog_strength(self):
+        from dataclasses import replace
+        models = [replace(self.cfg, name=name, lora_scale=value,
+                          lora_path=str(self.root / "pencil1.safetensors"))
+                  for name, value in [("soft", 0.2), ("bold", 1.3)]]
+        catalog = Catalog(models, self.path)
+        aliases = catalog.query()["models"]
+        self.assertEqual([m["default_id"] for m in aliases], [self.ids[0]] * 2)
+        self.assertEqual([m["default_strength"] for m in aliases], [0.2, 1.3])
+        self.assertEqual([catalog.resolve(m, {})[0]["strength"] for m in models], [0.2, 1.3])

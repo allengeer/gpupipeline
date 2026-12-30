@@ -52,6 +52,24 @@ class WorkerCancellationTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ProcessLookupError):
             os.killpg(proc.pid, 0)
 
+    def test_shutdown_probe_retries_only_transient_denial(self):
+        from unittest.mock import Mock
+        proc = Mock(pid=12345)
+        proc.poll.side_effect = [None, 0, 0]
+        with patch.object(runtimes.os, "killpg", side_effect=[None, PermissionError(), ProcessLookupError()]) as send:
+            runtimes._stop_worker(proc)
+        self.assertEqual([c.args[1] for c in send.call_args_list], [signal.SIGTERM, 0, 0])
+
+    def test_persistent_probe_denial_quarantines_worker(self):
+        from unittest.mock import Mock
+        proc = Mock(pid=12345)
+        proc.poll.side_effect = [None, 0]
+        with patch.object(runtimes, "_STOP_GRACE", 0.01), patch.object(
+                runtimes.os, "killpg", side_effect=[None, PermissionError()]) as send:
+            with self.assertRaises(WorkerShutdownError):
+                runtimes._stop_worker(proc)
+        self.assertEqual([c.args[1] for c in send.call_args_list], [signal.SIGTERM, 0])
+
     def clean_workers(self):
         for proc in self.processes:
             if proc.poll() is None:

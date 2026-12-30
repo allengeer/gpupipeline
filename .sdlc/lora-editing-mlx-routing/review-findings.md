@@ -19,3 +19,15 @@ Included the merged main-branch client contract checks from #24. The default she
 - Exercised SwiftUI editor with isolated socket and fixture URLs for file dialogs. Checked category filtering, compatibility warning, trigger preview and confirmation, strength reset, stage movement and two previews. “Recipe round trip identical” and “Reference order reversed”. Native file dialog interaction was not verified end to end.
 - No reviewer, skill, hook or review policy changes relative to main. Configuration evals do not apply.
 - Release verification remains separate per plan step 6. After human review and passing CI, verify LSO signatures, notarization, stapling and upgrade on the final candidate before publishing. The development package is not that candidate.
+
+## Stage 5 · round 1 · cc7530899dee5678466ceee8d09f7fad752b9092
+
+Standard sdlc-reviewer review of the full origin/main...cc75308 diff under REVIEW.md. Three Bugs findings confirmed by the independent verifier, zero suppressed, zero rejected. No additional Security findings or applicable Compliance requirement.
+
+- Important · gpu_pipeline/loras.py:87–91,136 · Replacing the old path after moving weights prevents rediscovery of the original content. Compare the original digest before retaining a path.
+- Important · gpu_pipeline/loras.py:17–22,92–95 · Conflicting metadata silently chooses the first family. Require manual confirmation when matches disagree.
+- Minor · SwiftClient/Sources/GPUPipelineMonitor/ImageEditor.swift:142 and gpu_pipeline/loras.py:65–66 · Aliases sharing weights inherit one strength. Expose and use each alias's own preset value.
+
+## Recurring
+
+No repeated finding class identified across the prior release changes.
