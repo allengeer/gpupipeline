@@ -6,13 +6,16 @@ import json
 import mimetypes
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -47,6 +50,11 @@ class RuntimeModel:
     control_path: str | None = None
     sdcpp_llm_path: str | None = None
     sdcpp_vae_path: str | None = None
+    max_reference_images: int | None = None
+
+    def __post_init__(self):
+        from .inputs import constraints
+        constraints(self)
 
 
 @dataclass(slots=True)
@@ -57,6 +65,77 @@ class _Process:
     api_model: str
     token: str | None
     log_file: Any
+
+
+class WorkerShutdownError(RuntimeError):
+    """The scheduler cannot safely dispatch another job after a failed stop."""
+
+
+_STOP_GRACE = 2.0
+_KILL_TIMEOUT = 5.0
+
+
+def _stop_worker(process: subprocess.Popen[bytes]) -> None:
+    """Bounded shutdown for workers launched in their own session, off the event loop."""
+    if process.poll() is not None:
+        return
+    try:
+        for sig, timeout in ((signal.SIGTERM, _STOP_GRACE), (signal.SIGKILL, _KILL_TIMEOUT)):
+            try:
+                os.killpg(process.pid, sig)
+            except ProcessLookupError:
+                process.wait(timeout=timeout)
+                return
+            deadline = time.monotonic() + timeout
+            while time.monotonic() < deadline:
+                if process.poll() is not None:
+                    # A server can exit before its GPU worker descendants.
+                    try:
+                        os.killpg(process.pid, 0)
+                    except ProcessLookupError:
+                        return
+                time.sleep(0.02)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise WorkerShutdownError(f"Could not stop worker {process.pid}") from exc
+    raise WorkerShutdownError(f"Worker group {process.pid} did not exit after SIGKILL")
+
+
+def _run_cli(stop: threading.Event, cmd: list[str], *, cwd: Path) -> subprocess.CompletedProcess:
+    """The same thread owns spawn, pipe draining and reaping, even during cancellation."""
+    if stop.is_set():
+        raise InterruptedError("Image job cancelled before startup")
+    process = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, start_new_session=True)
+    deadline = time.monotonic() + 1800
+    try:
+        while not stop.is_set():
+            try:
+                stdout, stderr = process.communicate(timeout=0.1)
+                return subprocess.CompletedProcess(cmd, process.returncode, stdout, stderr)
+            except subprocess.TimeoutExpired:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("Image job exceeded 1800 seconds") from None
+        raise InterruptedError("Image job cancelled")
+    finally:
+        try:
+            _stop_worker(process)
+        finally:
+            process.stdout.close()
+            process.stderr.close()
+
+
+async def _finish(task: asyncio.Task) -> Any:
+    """Defer repeated cancellation while an owned worker is being cleaned up."""
+    cancelled = False
+    while not task.done():
+        try:
+            await asyncio.shield(task)
+        except asyncio.CancelledError:
+            cancelled = True
+    result = task.result()
+    if cancelled:
+        raise asyncio.CancelledError
+    return result
 
 
 def _free_port() -> int:
@@ -394,9 +473,11 @@ class LocalRuntimeBackend:
                 raise ValueError(f"Unsupported runtime {cfg.runtime!r}")
             log_path = self.log_dir / f"{model.replace('/', '_')}.log"
             log_file = log_path.open("wb")
+            process = None
             try:
                 process = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log_file,
-                                           stderr=subprocess.STDOUT, env=env, close_fds=True)
+                                           stderr=subprocess.STDOUT, env=env, close_fds=True,
+                                           start_new_session=True)
                 active = _Process(cfg, process, base, "default_model", token, log_file)
                 deadline = time.monotonic() + cfg.startup_timeout
                 last_error = "waiting for server"
@@ -415,14 +496,12 @@ class LocalRuntimeBackend:
                         last_error = str(exc)
                     await asyncio.sleep(0.5)
                 raise TimeoutError(f"{cfg.runtime} did not become ready: {last_error}; see {log_path}")
-            except Exception:
-                if 'process' in locals() and process.poll() is None:
-                    process.terminate()
-                    try:
-                        process.wait(timeout=5)
-                    except subprocess.TimeoutExpired:
-                        process.kill()
-                log_file.close()
+            except (Exception, asyncio.CancelledError):
+                try:
+                    if process is not None:
+                        await _finish(asyncio.create_task(asyncio.to_thread(_stop_worker, process)))
+                finally:
+                    log_file.close()
                 raise
 
     async def unload_model(self, model: str) -> None:
@@ -436,23 +515,62 @@ class LocalRuntimeBackend:
         active = self._active
         if active is None:
             return
+        try:
+            await _finish(asyncio.create_task(asyncio.to_thread(_stop_worker, active.process)))
+        finally:
+            active.log_file.close()
         self._active = None
-        if active.process.poll() is None:
-            active.process.terminate()
-            try:
-                await asyncio.to_thread(active.process.wait, 8)
-            except subprocess.TimeoutExpired:
-                active.process.kill()
-                await asyncio.to_thread(active.process.wait)
-        active.log_file.close()
 
     async def infer(self, model: str, context: Any) -> Any:
         if model in self.models and self.models[model].runtime == "sd-cli":
             from .image_jobs import run
-            return InferenceOutput(text=await asyncio.to_thread(run, self.models[model], context))
+            stop = threading.Event()
+            request = asyncio.create_task(asyncio.to_thread(
+                run, self.models[model], context, runner=partial(_run_cli, stop)
+            ))
+            try:
+                return InferenceOutput(text=await asyncio.shield(request))
+            except asyncio.CancelledError:
+                stop.set()
+                try:
+                    await _finish(request)
+                except WorkerShutdownError:
+                    raise
+                except Exception:
+                    # Validation or interrupted CLI errors lose to cancellation.
+                    pass
+                raise
         active = self._active
         if active is None or active.model.name != model or active.process.poll() is not None:
             raise RuntimeError("Model runtime is not loaded")
+        request = asyncio.create_task(self._infer_active(active, context))
+        try:
+            return await asyncio.shield(request)
+        except asyncio.CancelledError:
+            # Cancelling a wait on to_thread does not stop the blocking HTTP
+            # request, nor the work on the server. Stop the server first.
+            await _finish(asyncio.create_task(self._interrupt(active, request)))
+            raise
+
+    async def _interrupt(self, active: _Process, request: asyncio.Task) -> None:
+        try:
+            async with self._load_lock:
+                if self._active is active:
+                    await self._stop_active()
+        except WorkerShutdownError:
+            # Do not wait up to the full HTTP timeout to signal quarantine.
+            request.cancel()
+            await asyncio.gather(request, return_exceptions=True)
+            raise
+        _, pending = await asyncio.wait([request], timeout=_KILL_TIMEOUT)
+        if pending:
+            request.cancel()
+            await asyncio.gather(request, return_exceptions=True)
+            raise WorkerShutdownError("Runtime request did not drain after worker exit")
+        # Connection reset is expected on interruption.
+        await asyncio.gather(request, return_exceptions=True)
+
+    async def _infer_active(self, active: _Process, context: Any) -> InferenceOutput:
         cfg = active.model
         if cfg.task in ("embedding", "rerank", "ltx-encoder"):
             return await self._infer_encoder_task(active, context)
@@ -485,7 +603,8 @@ class LocalRuntimeBackend:
             result = await asyncio.to_thread(_http_json, active.base_url + "/infer", value, active.token, 300.0)
             return InferenceOutput(text=result.get("output", result))
         if cfg.task == "image-generation":
-            value = context if isinstance(context, dict) else {"prompt": context}
+            from .inputs import resolve_inputs
+            value = await asyncio.to_thread(resolve_inputs, cfg, context)
             if cfg.runtime == "stable-diffusion.cpp":
                 return await asyncio.to_thread(_infer_sdcpp_image, active.base_url, value)
             if cfg.runtime != "mflux":

@@ -19,7 +19,9 @@ class InferenceBackend(Protocol):
 
     memory_bytes is an estimate of GPU/unified-memory use while resident. The
     scheduler serializes calls to a backend because most local runtimes own a
-    single device-wide model residency state.
+    single device-wide model residency state. Cancellation of load_model or
+    infer must finish stopping owned work before propagating CancelledError.
+    Raise WorkerShutdownError if the device cannot safely be reused.
     """
 
     @property

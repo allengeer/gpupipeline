@@ -7,7 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .service import default_paths
+from .chains import CHAIN_VERSION
+from .service import MAX_MESSAGE_BYTES, default_paths
 
 
 @dataclass(slots=True)
@@ -48,7 +49,7 @@ class InferenceClient:
         self.client_name = client_name
 
     async def _call(self, message: dict[str, Any]) -> tuple[dict[str, Any], asyncio.StreamReader, asyncio.StreamWriter]:
-        reader, writer = await asyncio.open_unix_connection(str(self.socket_path))
+        reader, writer = await asyncio.open_unix_connection(str(self.socket_path), limit=MAX_MESSAGE_BYTES)
         writer.write(json.dumps(message, ensure_ascii=False).encode() + b"\n")
         await writer.drain()
         line = await reader.readline()
@@ -72,6 +73,24 @@ class InferenceClient:
             writer.close()
             raise RuntimeError(f"unexpected submit response {response!r}")
         return JobHandle(request_id, reader, writer)
+
+    async def submit_chain(self, steps: list[dict[str, Any]], *, priority: int = 0,
+                           request_id: str | None = None) -> JobHandle:
+        request_id = request_id or str(uuid.uuid4())
+        response, reader, writer = await self._call({
+            "op": "submit_chain", "steps": steps, "version": CHAIN_VERSION,
+            "priority": priority, "request_id": request_id, "client": self.client_name,
+        })
+        if response.get("event") != "accepted":
+            writer.close()
+            raise RuntimeError(f"unexpected chain response {response!r}")
+        return JobHandle(request_id, reader, writer)
+
+    async def cancel(self, request_id: str) -> dict[str, Any]:
+        """Wait for confirmed termination or return the already completed result."""
+        response, _, writer = await self._call({"op": "cancel", "request_id": request_id})
+        writer.close()
+        return response["result"]
 
     async def infer(self, model: str, context: Any, *, priority: int = 0) -> dict[str, Any]:
         handle = await self.submit(model, context, priority=priority)

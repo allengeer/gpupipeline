@@ -15,11 +15,15 @@ def executable():
     return str(binary)
 
 
-def run(cfg, context):
+def _execute(cmd, *, cwd):
+    return subprocess.run(cmd, cwd=cwd, capture_output=True, timeout=1800, stdin=subprocess.DEVNULL)
+
+
+def run(cfg, context, *, runner=_execute):
     if not isinstance(context, dict):
         raise ValueError("Expected an image job object")
     if cfg.task == "image-generation":
-        return styled(cfg, context)
+        return styled(cfg, context, runner=runner)
     source = context.get("image")
     if isinstance(source, dict):
         source = source.get("path")
@@ -58,13 +62,12 @@ def run(cfg, context):
         (job / "input").mkdir()
         (job / "input/texture.png").symlink_to(source)
     try:
-        completed = subprocess.run(cmd, cwd=job, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                   timeout=1800, stdin=subprocess.DEVNULL)
+        completed = runner(cmd, cwd=job)
     finally:
         (job / "models").unlink(missing_ok=True)
         (job / "input/texture.png").unlink(missing_ok=True)
     if completed.returncode:
-        raise RuntimeError(completed.stdout[-1000:].decode(errors="replace"))
+        raise RuntimeError((completed.stdout + completed.stderr)[-1000:].decode(errors="replace"))
     def artifact(pattern):
         files = list(out.glob(pattern))
         if len(files) != 1 or not files[0].stat().st_size:
@@ -77,7 +80,7 @@ def run(cfg, context):
             "width": 512, "height": 512, "control_type": kind}
 
 
-def styled(cfg, context):
+def styled(cfg, context, *, runner=_execute):
     prompt = context.get("prompt", context.get("text"))
     if not isinstance(prompt, str) or not prompt.strip() or "<lora:" in prompt.lower():
         raise ValueError("Supply a plain prompt without LoRA tags")
@@ -96,7 +99,7 @@ def styled(cfg, context):
            "--llm", cfg.sdcpp_llm_path, "--lora-model-dir", str(lora.parent),
            "--lora-apply-mode", "forward", "-p", f"{prompt} <lora:{lora.stem}:{cfg.lora_scale}>",
            "--steps", "4", "--cfg-scale", "1", "-W", str(w), "-H", str(h), "-o", str(path)]
-    result = subprocess.run(cmd, cwd=job, capture_output=True, timeout=1800, stdin=subprocess.DEVNULL)
+    result = runner(cmd, cwd=job)
     if result.returncode or not path.is_file() or b"LoRA tensors have been applied" not in result.stdout + result.stderr:
         raise RuntimeError("Klein LoRA application or image generation failed")
     return {"type": "image", "path": str(path), "mime_type": "image/png",

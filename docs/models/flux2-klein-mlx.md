@@ -23,7 +23,7 @@ Minimal context
 
 ## Prompting format
 
-Use ordinary descriptive text in `prompt` or `text`. These values are passed directly to MFlux. The worker has no role/message template, negative-prompt field, or image-reference input. Generation controls are separate context fields. Implementation: [`mflux_image_server.py`](../../gpu_pipeline/mflux_image_server.py); the local MFlux example also passes a plain string as `prompt`: [local FLUX.2 guide](/Volumes/RAIDS/llms/.runtimes/mflux/src/mflux/models/flux2/README.md).
+Use ordinary descriptive text in `prompt` or `text`. These values are passed directly to MFlux. The worker has no role/message template, or negative-prompt field. Generation controls are separate context fields. Implementation: [`mflux_image_server.py`](../../gpu_pipeline/mflux_image_server.py); the local MFlux example also passes a plain string as `prompt`: [local FLUX.2 guide](/Volumes/RAIDS/llms/.runtimes/mflux/src/mflux/models/flux2/README.md).
 
 ### Build a scene
 
@@ -59,11 +59,17 @@ Quote the exact short wording and reserve space for it. Check spelling in the sa
 }
 ```
 
-For an existing sign, switch to [GGUF reference editing](flux2-klein-gguf.md#edit-one-image). This base worker ignores `image_paths`. Reusing a seed cannot supply the original image.
+In next-release source builds, include the original sign alongside the prompt.
+
+```json
+{"prompt":"Keep the lettering and repaint the sign blue","reference_images":["/absolute/path/sign.png"]}
+```
+
+The worker passes the ordered paths to `Flux2KleinEdit`. Older MFlux installations still support prompt-only generation and return an error for edits. Set `max_reference_images` to 0 on the catalog entry for those installations or use [GGUF reference editing](flux2-klein-gguf.md#edit-one-image).
 
 ## Outputs
 
-The Pipeline result's `output` object contains `type: "image"`, PNG `path`, `mime_type: "image/png"`, `width`, `height`, `seed`, `steps`, and `generation_seconds`. Generated files are saved under `~/Library/Application Support/GPU Pipeline/generated-images/`. Queue/load/inference timings are separate Pipeline fields; token counts are null.
+The Pipeline result's `output` object contains `type: "image"`, PNG `path`, `mime_type: "image/png"`, `width`, `height`, `seed`, `steps`, `reference_count` (next release), and `generation_seconds`. Generated files are saved under `~/Library/Application Support/GPU Pipeline/generated-images/`. Queue/load/inference timings are separate Pipeline fields; token counts are null.
 
 ## Notes
 

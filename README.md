@@ -189,7 +189,7 @@ Swift clients can use the package in [`SwiftClient/`](SwiftClient/). `InferenceC
 
 The Swift package includes a compact macOS monitor preview. Start the service, then run `cd SwiftClient && swift run GPUPipelineMonitor`.
 
-For a real desktop widget, open [`SwiftClient/GPUPipelineDesktop.xcodeproj`](SwiftClient/GPUPipelineDesktop.xcodeproj) in Xcode and run the `GPUPipelineDesktop` scheme. The app adds a menu-bar status item and embeds the WidgetKit extension. Then right-click the desktop, choose **Edit Widgets**, and add **GPU Pipeline**. The widgets show estimated memory usage as a ring around the GPU butler, plus the current activity and number of waiting jobs. The large widget lists up to three waiting jobs with model names, request IDs and estimated sizes. WidgetKit controls refresh timing, so updates may arrive less often than the one-minute requested timeline. Memory values are configured model estimates and the service budget, not live Metal allocation measurements.
+For a real desktop widget, open [`SwiftClient/GPUPipelineDesktop.xcodeproj`](SwiftClient/GPUPipelineDesktop.xcodeproj) in Xcode and run the `GPUPipelineDesktop` scheme. The app adds a menu-bar status item and embeds the WidgetKit extension. Then right-click the desktop, choose **Edit Widgets**, and add **GPU Pipeline**. In the next-release source build, every widget size shows GPU utilization, estimated model memory, macOS memory pressure and sample age. A separate indicator shows paused loads. WidgetKit controls refresh timing. Stale or unavailable samples are marked, and memory estimates come from the model catalog.
 
 The sandboxed widget cannot connect directly to the service's Unix socket. The installer starts the read-only loopback status bridge automatically. It listens only on `127.0.0.1:43827`, accepts status requests only, and leaves the existing Unix socket and service process untouched.
 
@@ -199,7 +199,22 @@ See the [model catalog](docs/models/README.md) for per-alias input, platform/fra
 
 ## Scope and next steps
 
-Click the widget or select **About GPU Pipeline** from the butler menu for version details and **Check for Updates…**. Version 0.3.3 verifies the selected download and opens macOS Installer for approval. Installation restarts the service and app. It does not yet stream partial tokens, cancel jobs, persist history across service restarts, inspect live memory pressure, or guarantee that model file size equals runtime allocation. Client adoption guidance for LLM Studio and World Studio is in [`docs/app-adoption.md`](docs/app-adoption.md).
+Click the widget or select **About GPU Pipeline** from the butler menu for version details and **Check for Updates…**. Version 0.3.3 verifies the selected download and opens macOS Installer for approval. Installation restarts the service and app. Job history lasts until service restart. Token streaming is unsupported. Client adoption guidance for LLM Studio and World Studio is in [`docs/app-adoption.md`](docs/app-adoption.md).
+
+### Next release · source builds
+
+Preview local GGUF, MLX and Core ML models with `gpu-pipeline discover ~/Models`. Review uncertain matches and conflicts. Repeat with `--apply` and confirm to back up the catalog and add eligible entries. Restart the service to reload it.
+
+Use `models()` to find models that accept both a prompt and reference images. For example, inside an async Python function with a connected client and a configured Klein alias:
+
+```python
+result = await client.infer("flux2-klein-gguf", {
+    "prompt": "Keep the building and change the sky to dusk",
+    "reference_images": ["/absolute/path/to/building.png"],
+})
+```
+
+[Chain jobs, check progress or cancel by ID](docs/app-adoption.md#next-release-controls). Critical macOS memory pressure pauses new model loads. Jobs that can use the resident model may continue. GPU utilization is informational.
 
 ### FLUX.2 Klein image generation
 

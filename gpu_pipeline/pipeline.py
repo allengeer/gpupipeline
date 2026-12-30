@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import time
 import uuid
 from collections import OrderedDict
@@ -9,6 +10,7 @@ from dataclasses import dataclass
 from typing import Any, Awaitable, Callable
 
 from .backend import InferenceBackend
+from .metrics import SystemMetrics
 from .types import InferenceOutput, InferenceRequest, RequestResult, RequestStatus
 
 log = logging.getLogger(__name__)
@@ -24,6 +26,16 @@ class PipelineConfig:
     lookahead_requests: int = 16
     # Waiting increases a request's weight in the completion-time objective.
     aging_points_per_second: float = 0.1
+    pressure_timeout_seconds: float = 60.0
+
+    def __post_init__(self):
+        if not math.isfinite(self.pressure_timeout_seconds) or self.pressure_timeout_seconds <= 0:
+            raise ValueError("pressure_timeout_seconds must be finite and positive")
+
+
+class _PressurePause(Exception):
+    """A cold request must return to the queue before loading."""
+
 
 
 @dataclass(slots=True)
@@ -32,12 +44,16 @@ class _Queued:
     future: asyncio.Future[RequestResult]
     callback: CompletionCallback | None
     on_started: StartedCallback | None
+    on_paused: StartedCallback | None = None
+    deadline: asyncio.TimerHandle | None = None
+    cancelled: bool = False
 
 
 class InferencePipeline:
     """Single-device asynchronous scheduler with model-residency-aware dispatch."""
 
-    def __init__(self, backend: InferenceBackend, config: PipelineConfig | None = None):
+    def __init__(self, backend: InferenceBackend, config: PipelineConfig | None = None,
+                 *, metrics: SystemMetrics | None = None):
         self.backend = backend
         self.config = config or PipelineConfig()
         self._queue: list[_Queued] = []
@@ -50,16 +66,23 @@ class InferencePipeline:
         self._inference_time_estimates: dict[str, float] = {}
         self._active_model: str | None = None
         self._loading_model: str | None = None
+        self.metrics = metrics
+        self._monitor = None
+        self._current: _Queued | None = None
+        self._operation: asyncio.Task | None = None
+        self._shutdown_failure: str | None = None
 
     async def start(self) -> None:
         if self._closed:
             raise RuntimeError("pipeline is closed")
         if self._worker is None:
+            if self.metrics:
+                self._monitor = asyncio.create_task(self.metrics.monitor(self._refresh_pauses))
             self._worker = asyncio.create_task(self._run(), name="gpu-pipeline-worker")
 
     async def submit(
         self, request: InferenceRequest, callback: CompletionCallback | None = None,
-        on_started: StartedCallback | None = None,
+        on_started: StartedCallback | None = None, on_paused: StartedCallback | None = None,
     ) -> RequestResult:
         """Queue a request and await its result. Callback runs after completion."""
         await self.start()
@@ -70,9 +93,9 @@ class InferencePipeline:
                 request.request_id = str(uuid.uuid4())
             request.submitted_at = time.monotonic()
             future = asyncio.get_running_loop().create_future()
-            self._queue.append(_Queued(request, future, callback, on_started))
-            self._wake.set()
-        return await future
+            self._queue.append(_Queued(request, future, callback, on_started, on_paused))
+            self._refresh_pauses()
+        return await asyncio.shield(future)
 
     async def close(self, *, unload_models: bool = False) -> None:
         """Stop accepting work and drain queued requests before returning."""
@@ -80,6 +103,9 @@ class InferencePipeline:
         self._wake.set()
         if self._worker:
             await self._worker
+        if self._monitor:
+            self._monitor.cancel()
+            await asyncio.gather(self._monitor, return_exceptions=True)
         if unload_models:
             for model in list(self._resident):
                 await self.backend.unload_model(model)
@@ -101,20 +127,121 @@ class InferencePipeline:
     def loading_model(self) -> str | None:
         return self._loading_model
 
+    def measurements(self) -> dict[str, Any]:
+        metrics = self.metrics
+        reason = None
+        if self._shutdown_failure:
+            reason = "worker_shutdown_failed"
+        elif metrics and metrics.paused:
+            reason = "critical_memory_pressure"
+        used = sum(self._resident.values())
+        if self._loading_model and self._loading_model not in self._resident:
+            used += self.backend.model_spec(self._loading_model).memory_bytes
+        return {
+            "memory_pressure": metrics.pressure if metrics else "unknown",
+            "gpu_utilization_percent": metrics.gpu if metrics else None,
+            "metrics_timestamp": metrics.timestamp if metrics else None,
+            "estimated_model_bytes": used,
+            "loads_paused": reason is not None,
+            "pause_reason": reason,
+        }
+
+    def _warm(self, model: str) -> bool:
+        loaded = getattr(self.backend, "is_model_loaded", None)
+        return model in self._resident and (loaded is None or loaded(model))
+
+    def _refresh_pauses(self) -> None:
+        # Queue mutations are synchronous on the service loop. Timers still run
+        # while the worker is busy serving a resident model.
+        for item in self._queue:
+            blocked = self.metrics and self.metrics.paused and not self._warm(item.request.model)
+            if blocked and not item.deadline:
+                item.deadline = asyncio.get_running_loop().call_later(
+                    self.config.pressure_timeout_seconds, self._expire, item)
+            elif not blocked and item.deadline:
+                item.deadline.cancel()
+                item.deadline = None
+        self._wake.set()
+
+    def _expire(self, item: _Queued) -> None:
+        if item not in self._queue:
+            return
+        self._queue.remove(item)
+        self._finish_pending(item, RequestStatus.FAILED, "memory_pressure_timeout",
+                             "Timed out waiting for memory pressure to ease")
+
+    def _finish_pending(self, item, status, code=None, message=None):
+        self._wake.set()
+        if item.deadline:
+            item.deadline.cancel()
+        req = item.request
+        elapsed = time.monotonic() - req.submitted_at
+        result = RequestResult(req.request_id, status, model=req.model, error=message,
+                               error_code=code, retryable=code == "memory_pressure_timeout",
+                               queued_seconds=elapsed, total_seconds=elapsed)
+        asyncio.create_task(self._complete(item, result))
+
+    def cancel(self, request_id: str) -> bool:
+        """Request cancellation. The original submit future confirms the outcome."""
+        for item in self._queue:
+            if item.request.request_id == request_id:
+                self._queue.remove(item)
+                self._finish_pending(item, RequestStatus.CANCELLED)
+                return True
+        item = self._current
+        if not item or item.request.request_id != request_id:
+            return False
+        if not item.cancelled:
+            item.cancelled = True
+            if self._operation:
+                self._operation.cancel()
+        return True
+
+    async def _interruptible(self, operation, *args):
+        if self._current.cancelled:
+            raise asyncio.CancelledError
+        self._operation = asyncio.create_task(operation(*args))
+        try:
+            return await self._operation
+        finally:
+            self._operation = None
+
     async def _run(self) -> None:
         while True:
             await self._wake.wait()
-            while True:
-                async with self._lock:
-                    if not self._queue:
-                        self._wake.clear()
-                        done = self._closed
+            self._wake.clear()
+            while self._queue:
+                if self._shutdown_failure:
+                    self._finish_pending(self._queue.pop(0), RequestStatus.FAILED,
+                                         "worker_shutdown_failed", self._shutdown_failure)
+                    continue
+                if self.metrics and self.metrics.paused:
+                    item = next((q for q in self._queue if self._warm(q.request.model)), None)
+                    if item is None:
                         break
+                else:
                     item = self._choose_next()
-                    self._queue.remove(item)
-                await self._execute(item)
-            if done:
+                self._queue.remove(item)
+                if item.deadline:
+                    item.deadline.cancel()
+                    item.deadline = None
+                self._current = item
+                try:
+                    await self._execute(item)
+                finally:
+                    self._current = None
+                    self._active_model = None
+            if self._closed and not self._queue:
                 return
+
+    async def _check_load(self):
+        if self.metrics:
+            paused = await self.metrics.check_pressure()
+            self._refresh_pauses()
+            if self._current.cancelled:
+                raise asyncio.CancelledError
+            if paused:
+                raise _PressurePause
 
     def _choose_next(self) -> _Queued:
         now = time.monotonic()
@@ -192,6 +319,7 @@ class InferencePipeline:
         if model in self._resident and (is_loaded is None or is_loaded(model)):
             self._resident.move_to_end(model)
             return 0.0
+        await self._check_load()
         if model in self._resident:
             self._resident.pop(model)
         used = sum(self._resident.values())
@@ -203,10 +331,11 @@ class InferencePipeline:
             evicted, amount = self._resident.popitem(last=False)
             await self.backend.unload_model(evicted)
             used -= amount
+            await self._check_load()
         load_started = time.monotonic()
         self._loading_model = model
         try:
-            await self.backend.load_model(model)
+            await self._interruptible(self.backend.load_model, model)
         finally:
             self._loading_model = None
         measured_load = time.monotonic() - load_started
@@ -226,7 +355,7 @@ class InferencePipeline:
                 item.on_started()
             model_load_seconds = await self._ensure_resident(req.model)
             inference_started = time.monotonic()
-            output = await self.backend.infer(req.model, req.context)
+            output = await self._interruptible(self.backend.infer, req.model, req.context)
             inference_seconds = time.monotonic() - inference_started
             prior_inference = self._inference_time_estimates.get(req.model)
             self._inference_time_estimates[req.model] = (
@@ -254,12 +383,32 @@ class InferencePipeline:
                 execution_seconds=finished - started,
                 total_seconds=max(0.0, finished - req.submitted_at),
             )
+        except _PressurePause:
+            if item.on_paused:
+                item.on_paused()
+            self._queue.insert(0, item)
+            self._refresh_pauses()
+            return
+        except asyncio.CancelledError:
+            if not item.cancelled:
+                raise
+            if not self._warm(req.model) or not hasattr(self.backend, "is_model_loaded"):
+                self._resident.pop(req.model, None)
+            finished = time.monotonic()
+            result = RequestResult(req.request_id, RequestStatus.CANCELLED, model=req.model,
+                                   queued_seconds=started - req.submitted_at,
+                                   execution_seconds=finished - started,
+                                   total_seconds=finished - req.submitted_at)
         except Exception as exc:
+            from .runtimes import WorkerShutdownError
+            if isinstance(exc, WorkerShutdownError) or item.cancelled:
+                self._shutdown_failure = str(exc) or "Worker shutdown failed"
             log.exception("Inference request %s failed", req.request_id)
             finished = time.monotonic()
             result = RequestResult(
                 request_id=req.request_id or "", status=RequestStatus.FAILED,
                 error=f"{type(exc).__name__}: {exc}", model=req.model,
+                error_code="worker_shutdown_failed" if self._shutdown_failure else None,
                 queued_seconds=max(0.0, started - req.submitted_at),
                 model_load_seconds=model_load_seconds, inference_seconds=inference_seconds,
                 execution_seconds=finished - started,
@@ -267,13 +416,15 @@ class InferencePipeline:
             )
         if hasattr(self.backend, "is_model_loaded") and not self.backend.is_model_loaded(req.model):
             self._resident.pop(req.model, None)
+        await self._complete(item, result)
+
+    async def _complete(self, item: _Queued, result: RequestResult) -> None:
         if item.callback is not None:
             try:
                 maybe_awaitable = item.callback(result)
                 if asyncio.iscoroutine(maybe_awaitable):
                     await maybe_awaitable
             except Exception:
-                log.exception("Completion callback failed for request %s", req.request_id)
+                log.exception("Completion callback failed for request %s", result.request_id)
         if not item.future.done():
             item.future.set_result(result)
-        self._active_model = None

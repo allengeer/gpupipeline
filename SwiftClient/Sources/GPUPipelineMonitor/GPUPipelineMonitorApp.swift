@@ -28,7 +28,7 @@ private final class MonitorState: ObservableObject {
     @Published var loadingModel: String?
     @Published var budgetBytes = 0
     @Published var connected = false
-    @Published var lastUpdated: Date?
+    @Published var metrics = PipelineMetrics(status: [:])
 
     private let client = InferenceClient(clientName: "gpu-pipeline-monitor")
     private var polling: Task<Void, Never>?
@@ -61,10 +61,16 @@ private final class MonitorState: ObservableObject {
             activeModel = value["active_model"] as? String
             loadingModel = value["loading_model"] as? String
             budgetBytes = value["memory_budget_bytes"] as? Int ?? 0
+            metrics = PipelineMetrics(status: value)
             connected = true
-            lastUpdated = Date()
         } catch {
             connected = false
+            metrics = PipelineMetrics(status: [:])
+            resident = []
+            queue = []
+            activeModel = nil
+            loadingModel = nil
+            budgetBytes = 0
         }
     }
 
@@ -105,7 +111,7 @@ private struct MonitorView: View {
             Spacer()
             HStack(spacing: 7) {
                 Circle().fill(state.connected ? Color.mint : Color.secondary).frame(width: 7, height: 7)
-                Text(state.connected ? "LIVE" : "OFFLINE").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1.1)
+                Text(state.connected ? "CONNECTED" : "OFFLINE").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1.1)
             }
             .foregroundStyle(state.connected ? Color.mint : Color.secondary)
             .padding(.horizontal, 11).padding(.vertical, 8)
@@ -113,32 +119,70 @@ private struct MonitorView: View {
         }
     }
 
+    private var readings: some View {
+        let metrics = state.metrics
+        let gpu = metrics.gpuUtilizationPercent.map { String(format: "%.0f%%", $0) } ?? "Unavailable"
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 20) {
+                Text("GPU utilization  \(gpu)")
+                Text("Memory pressure  \(metrics.memoryPressure.rawValue.capitalized)")
+                    .foregroundStyle(metrics.memoryPressure == .critical ? Color.orange : .white)
+                Spacer(minLength: 0)
+                if let date = metrics.sampledAt {
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        let stale = metrics.staleAt.map { context.date >= $0 } ?? false
+                        Text("\(stale ? "Stale" : "Age")  \(date, style: .relative)")
+                            .foregroundStyle(stale ? Color.orange : .secondary)
+                            .monospacedDigit()
+                    }
+                } else {
+                    Text("Age unknown").foregroundStyle(.secondary)
+                }
+            }
+            .font(.system(size: 13, weight: .medium))
+            if metrics.loadsPaused {
+                Label(metrics.pauseReason == "worker_shutdown_failed"
+                      ? "Loads paused — worker failed to stop"
+                      : "Loads paused — waiting for memory pressure to ease",
+                      systemImage: "pause.circle.fill")
+                    .foregroundStyle(.orange)
+            }
+        }
+    }
+
     private var memoryPanel: some View {
         VStack(alignment: .leading, spacing: 17) {
+            if state.connected { readings }
             HStack(alignment: .firstTextBaseline) {
-                Text("UNIFIED MEMORY").font(.system(size: 11, weight: .bold, design: .monospaced)).tracking(1.5).foregroundStyle(.white.opacity(0.55))
+                Text("ESTIMATED MODEL MEMORY").font(.system(size: 11, weight: .bold, design: .monospaced)).tracking(1.5).foregroundStyle(.white.opacity(0.7))
                 Spacer()
-                let used = state.resident.compactMap { state.model($0)?.memory_bytes }.reduce(0, +)
-                Text("\(formatGB(used)) / \(formatGB(state.budgetBytes)) GB").font(.system(size: 14, weight: .semibold, design: .monospaced)).foregroundStyle(.white)
+                let used = state.metrics.estimatedModelBytes ?? displayedModels.compactMap { state.model($0)?.memory_bytes }.reduce(0, +)
+                Text(state.connected ? "\(formatGB(used)) / \(formatGB(state.budgetBytes)) GiB" : "Unavailable")
+                    .font(.system(size: 14, weight: .semibold, design: .monospaced)).foregroundStyle(.white)
             }
-            memoryGrid
-            HStack(spacing: 14) {
-                legend(color: .gray, title: "FREE")
-                ForEach(state.resident, id: \.self) { name in legend(color: color(for: name), title: name) }
-                if let loading = state.loadingModel { legend(color: color(for: loading), title: "LOADING") }
+            if state.connected {
+                memoryGrid
+                HStack(spacing: 14) {
+                    legend(color: .gray, title: "UNALLOCATED")
+                    ForEach(state.resident, id: \.self) { name in legend(color: color(for: name), title: name) }
+                    if let loading = state.loadingModel { legend(color: color(for: loading), title: "LOADING") }
+                }
+                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                .lineLimit(1).minimumScaleFactor(0.75)
             }
-            .font(.system(size: 10, weight: .medium, design: .monospaced))
-            .lineLimit(1).minimumScaleFactor(0.75)
         }
         .padding(19)
         .background(Color(red: 0.075, green: 0.14, blue: 0.23), in: RoundedRectangle(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.07), lineWidth: 1))
     }
 
+    private var displayedModels: [String] {
+        guard let loading = state.loadingModel, !state.resident.contains(loading) else { return state.resident }
+        return state.resident + [loading]
+    }
+
     private var memoryGrid: some View {
         let slots = max(1, min(192, Int(ceil(Double(max(state.budgetBytes, 1)) / 1_073_741_824))))
-        let loadingIsNew = state.loadingModel.map { !state.resident.contains($0) } ?? false
-        let displayedModels = state.resident + (loadingIsNew ? [state.loadingModel!]: [])
         let allocations = displayedModels.map { name -> (String, Int) in
             let bytes = state.model(name)?.memory_bytes ?? 0
             return (name, max(1, Int(ceil(Double(bytes) / 1_073_741_824))))
@@ -157,7 +201,7 @@ private struct MonitorView: View {
                         }
                 }
             }
-            ForEach(0..<freeSlots, id: \.self) { _ in
+            ForEach(assigned..<(assigned + freeSlots), id: \.self) { _ in
                 RoundedRectangle(cornerRadius: 5).fill(Color.white.opacity(0.15))
                     .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.white.opacity(0.28), lineWidth: 1))
                     .frame(height: 29)
@@ -217,7 +261,7 @@ private struct MonitorView: View {
         .background(isLoading ? color(for: model).opacity(0.08) : .white.opacity(0.025), in: RoundedRectangle(cornerRadius: 11))
         .overlay(RoundedRectangle(cornerRadius: 11).stroke(isLoading ? color(for: model).opacity(0.24) : .white.opacity(0.04), lineWidth: 1))
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(model), \(badge.lowercased()), \(state.model(model).map { formatGB($0.memory_bytes) } ?? "unknown") gigabytes")
+        .accessibilityLabel("\(model), \(badge.lowercased()), \(state.model(model).map { formatGB($0.memory_bytes) } ?? "unknown") gibibytes")
     }
 
     private func legend(color: Color, title: String) -> some View {

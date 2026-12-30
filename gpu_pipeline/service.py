@@ -11,6 +11,9 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from .chains import Step, validate_chain
+from .inputs import constraints, resolve_inputs
+from .metrics import SystemMetrics
 from .pipeline import InferencePipeline, PipelineConfig
 from .runtimes import LocalRuntimeBackend, load_runtime_config
 from .types import InferenceRequest, RequestResult, RequestStatus
@@ -26,6 +29,8 @@ class _Job:
     submitted_at: float
     result: RequestResult | None = None
     task: asyncio.Task[RequestResult] | None = None
+    cancel_requested: bool = False
+    steps: list[dict] | None = None
 
 
 def _result_dict(result: RequestResult) -> dict[str, Any]:
@@ -102,7 +107,7 @@ class PipelineService:
                 await self._send(writer, {"ok": True, "service": "gpu-pipeline"})
             elif op == "models":
                 await self._send(writer, {"models": [
-                    {"name": name, "runtime": cfg.runtime, "path": cfg.path,
+                    {"name": name, "input_constraints": constraints(cfg), "runtime": cfg.runtime, "path": cfg.path,
                      "task": getattr(cfg, "task", "chat"), "modalities": list(getattr(cfg, "modalities", ("text",))),
                      "memory_bytes": cfg.memory_bytes, "context_size": cfg.context_size}
                     for name, cfg in self.pipeline.backend.models.items()
@@ -110,6 +115,7 @@ class PipelineService:
             elif op == "status":
                 model_specs = self.pipeline.backend.models
                 await self._send(writer, {
+                    **self.pipeline.measurements(),
                     "queued": self.pipeline.queued_count,
                     "resident_models": list(self.pipeline.resident_models),
                     "jobs": len(self.jobs),
@@ -127,12 +133,12 @@ class PipelineService:
                         for job in self.jobs.values() if job.status == RequestStatus.QUEUED.value
                     ],
                 })
-            elif op == "submit":
+            elif op in ("submit", "submit_chain"):
                 await self._submit(message, writer)
-            elif op in ("get", "wait"):
-                await self._get(message, writer, wait=(op == "wait"))
+            elif op in ("get", "wait", "cancel"):
+                await self._get(message, writer, wait=(op != "get"))
             else:
-                raise ValueError("op must be ping, models, status, submit, get, or wait")
+                raise ValueError("op must be ping, models, status, submit, submit_chain, cancel, get, or wait")
         except EOFError:
             pass
         except Exception as exc:
@@ -148,23 +154,33 @@ class PipelineService:
                 pass
 
     async def _submit(self, message: dict[str, Any], writer: asyncio.StreamWriter) -> None:
-        model = message.get("model")
-        if not isinstance(model, str) or not model:
-            raise ValueError("submit requires a model name")
-        self.pipeline.backend.model_spec(model)
-        context = message.get("context")
-        if context is None:
-            raise ValueError("submit requires context")
+        steps = None
+        if message["op"] == "submit_chain":
+            steps = await asyncio.to_thread(validate_chain, message, self.pipeline.backend.models)
+            model, context = steps[0].model, None
+        else:
+            model = message.get("model")
+            if not isinstance(model, str) or not model:
+                raise ValueError("submit requires a model name")
+            self.pipeline.backend.model_spec(model)
+            context = message.get("context")
+            if context is None:
+                raise ValueError("submit requires context")
+            cfg = getattr(self.pipeline.backend, "models", {}).get(model)
+            if cfg is not None:
+                context = await asyncio.to_thread(resolve_inputs, cfg, context)
         request_id = str(message.get("request_id") or uuid.uuid4())
         req = InferenceRequest(model=model, context=context, request_id=request_id,
                                priority=int(message.get("priority", 0)),
                                metadata={"client": str(message.get("client", "unknown"))})
         job = _Job(request_id, model, RequestStatus.QUEUED.value, time.monotonic())
+        if steps:
+            job.steps = [{"name": step.name, "model": step.model, "status": "pending"} for step in steps]
         async with self._lock:
             if request_id in self.jobs:
                 raise ValueError(f"duplicate request_id {request_id!r}")
             self.jobs[request_id] = job
-        job.task = asyncio.create_task(self._execute(job, req), name=f"inference-{request_id}")
+        job.task = asyncio.create_task(self._execute(job, req, steps), name=f"inference-{request_id}")
         await self._send(writer, {"event": "accepted", "request_id": request_id})
         # Keep this connection open for completion notification. If it disconnects,
         # the task continues and clients can reconnect with op=wait or op=get.
@@ -174,14 +190,55 @@ class PipelineService:
         except (ConnectionError, BrokenPipeError, asyncio.CancelledError):
             pass
 
-    async def _execute(self, job: _Job, request: InferenceRequest) -> RequestResult:
+    async def _run_step(self, job: _Job, request: InferenceRequest,
+                        progress: dict | None = None) -> RequestResult:
+        def update(status):
+            job.status = status
+            if progress is not None:
+                progress["status"] = status
+
+        if job.cancel_requested:
+            return RequestResult(job.request_id, RequestStatus.CANCELLED, model=request.model)
+        update("queued")
         try:
-            result = await self.pipeline.submit(
-                request, on_started=lambda: setattr(job, "status", RequestStatus.RUNNING.value)
+            return await self.pipeline.submit(
+                request, on_started=lambda: update("running"), on_paused=lambda: update("queued")
             )
         except Exception as exc:
-            result = RequestResult(request.request_id or job.request_id, RequestStatus.FAILED,
-                                   error=f"{type(exc).__name__}: {exc}", model=request.model)
+            return RequestResult(job.request_id, RequestStatus.FAILED, model=request.model,
+                                 error=f"{type(exc).__name__}: {exc}")
+
+    async def _execute(self, job: _Job, request: InferenceRequest,
+                       steps: list[Step] | None) -> RequestResult:
+        if steps is None:
+            result = await self._run_step(job, request)
+        else:
+            outputs = {}
+            for step, progress in zip(steps, job.steps):
+                job.model = step.model
+                request.model = step.model
+                try:
+                    context = await asyncio.to_thread(step.resolve, outputs)
+                    request.context = await asyncio.to_thread(
+                        resolve_inputs, self.pipeline.backend.models[step.model], context)
+                    result = await self._run_step(job, request, progress)
+                except (OSError, ValueError, TypeError, OverflowError, RuntimeError) as exc:
+                    result = RequestResult(job.request_id, RequestStatus.FAILED, model=step.model,
+                                           error=str(exc), error_code="invalid_step_input")
+                progress.update(status=result.status.value, result=_result_dict(result))
+                if result.status != RequestStatus.SUCCEEDED:
+                    break
+                outputs[step.name] = result.output
+                if job.cancel_requested and step is not steps[-1]:
+                    result = RequestResult(job.request_id, RequestStatus.CANCELLED, model=step.model)
+                    break
+            for progress in job.steps:
+                if progress["status"] == "pending":
+                    progress["status"] = "skipped"
+            result.steps = job.steps
+            result.total_seconds = time.monotonic() - job.submitted_at
+            for field in ("queued_seconds", "execution_seconds", "model_load_seconds", "inference_seconds"):
+                setattr(result, field, sum(step.get("result", {}).get(field, 0) for step in job.steps))
         job.result = result
         job.status = result.status.value
         return result
@@ -192,12 +249,16 @@ class PipelineService:
         if job is None:
             await self._send(writer, {"error": "unknown request_id"})
             return
+        if message.get("op") == "cancel" and job.result is None:
+            job.cancel_requested = True
+            self.pipeline.cancel(request_id)
         if wait and job.task is not None:
             await asyncio.shield(job.task)
         await self._send(writer, {
             "request_id": job.request_id,
             "model": job.model,
             "status": job.status,
+            **({"steps": job.steps} if job.steps and not job.result else {}),
             "result": _result_dict(job.result) if job.result else None,
         })
 
@@ -229,7 +290,9 @@ async def run_service(config_path: Path, socket_path: Path) -> None:
     models, budget = load_runtime_config(config_path)
     backend = LocalRuntimeBackend(models, log_dir=config_path.parent / "logs")
     backend.memory_budget_bytes = budget
-    pipeline = InferencePipeline(backend)
+    timeout = float(json.loads(config_path.read_text()).get("pressure_timeout_seconds", 60))
+    pipeline = InferencePipeline(backend, PipelineConfig(pressure_timeout_seconds=timeout),
+                                 metrics=SystemMetrics())
     service = PipelineService(pipeline, socket_path)
     loop = asyncio.get_running_loop()
     stop = asyncio.Event()
@@ -254,10 +317,23 @@ def main() -> None:
 
     default_config, default_socket = default_paths()
     parser = argparse.ArgumentParser(prog="gpu-pipeline")
-    parser.add_argument("command", choices=("serve", "init-config"))
+    parser.add_argument("command", choices=("serve", "init-config", "discover"))
+    parser.add_argument("roots", nargs="*", type=Path, metavar="folder")
+    parser.add_argument("--apply", action="store_true", help="confirm discovery additions interactively")
     parser.add_argument("--config", type=Path, default=default_config)
     parser.add_argument("--socket", type=Path, default=default_socket)
-    args = parser.parse_args()
+    args = parser.parse_intermixed_args()
+    if args.command == "discover":
+        from .discovery import discover_cli
+        if not args.roots:
+            parser.error("discover requires at least one model folder")
+        try:
+            discover_cli(args.config.expanduser(), args.roots, args.apply)
+        except (ValueError, OSError, EOFError) as exc:
+            parser.error(str(exc))
+        return
+    if args.roots or args.apply:
+        parser.error("folders and --apply require discover")
     if args.command == "init-config":
         if args.config.exists():
             parser.error(f"refusing to overwrite existing config {args.config}")

@@ -1,0 +1,35 @@
+import Foundation
+
+// Run against the isolated fake service in test_chains.py.
+@main
+struct InferenceControlTests {
+    static func main() async throws {
+        let client = InferenceClient(socketPath: CommandLine.arguments[1], clientName: "swift-test")
+        let models = try await client.models()
+        let limits = models.first { $0.name == "draw" }?.input_constraints
+        precondition(limits?.accepts_reference_images == true && limits?.requires_prompt == true)
+        precondition(limits?.max_images == 2)
+        if CommandLine.arguments.last == "paused" {
+            let status = try await client.status()
+            precondition(PipelineMetrics(status: status).loadsPaused)
+            let timed = try await client.infer(model: "cold", context: ["text": "night"])
+            precondition(timed.error_code == "memory_pressure_timeout" && timed.retryable == true)
+            return
+        }
+        let job = try await client.submitChain(steps: [
+            ["name": "make", "model": "draw", "context": ["prompt": "moon"]],
+            ["name": "edit", "model": "draw", "context": ["prompt": "add stars"],
+             "inputs": ["reference_images": ["make.output.path"]]]
+        ])
+        let result = try await job.result()
+        precondition(result.steps?.count == 2 && result.status == "succeeded")
+        let progress = try await client.progress(requestID: job.requestID)
+        precondition(progress.chainSteps?.last?.status == "succeeded")
+        let held = try await client.submit(model: "text", context: ["text": "hold"])
+        let cancelled = try await client.cancel(requestID: held.requestID)
+        precondition(cancelled.status == "cancelled")
+        let repeated = try await client.get(requestID: held.requestID, wait: true)
+        precondition(repeated?.status == "cancelled")
+        await held.close()
+    }
+}
