@@ -351,3 +351,5 @@ coercing them to plain text.
 ## Contributing
 
 Tried GPU Pipeline on another Mac? I’d love to hear how it went. See [CONTRIBUTING.md](CONTRIBUTING.md) for ways to help and what to expect when you open a pull request.
+
+If GPU Pipeline saves you time, you can [buy me a coffee](https://buymeacoffee.com/allengeer).
