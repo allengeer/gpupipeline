@@ -1,6 +1,6 @@
 # GPU Pipeline for Apple Silicon
 
-On macOS 14 or later, sign in and double-click **GPU-Pipeline-macos-arm64.pkg**. The installer requires administrator approval. The current test build is unsigned and has not been notarized. Gatekeeper may block it.
+On macOS 14 or later, sign in and double-click **GPU-Pipeline-macos-arm64.pkg**. The installer requires administrator approval. The updated v0.3.1 installer is signed by Lone Star Observatories LLC and notarized by Apple. Users of the original unsigned v0.3.1 should quit the menu-bar app and reinstall manually. The new bundle ID may require adding the widget again.
 
 The installer puts GPUPipelineDesktop in Applications and the installer files in `/Library/Application Support/GPU Pipeline Installer`. It installs private Python 3.12, the scheduler and a read-only widget bridge for the signed-in user. It checks live status over 127.0.0.1 port 43827 and opens the cube menu-bar app. All three start at login. Only one account can use the port at a time. Other local processes can read status, including model paths.
 

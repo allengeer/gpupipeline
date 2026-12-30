@@ -29,7 +29,7 @@ python3 -m pip install -e .
 gpu-pipeline init-config
 ```
 
-Download the [macOS installer](https://github.com/allengeer/gpupipeline/releases) for Apple Silicon, macOS 14+. Double-click the PKG to install private Python, start the scheduler and bridge, and open the menu-bar app. Choose **Edit Widgets → GPU Pipeline** on the desktop. The current prerelease is unsigned and Gatekeeper may block it. Models and inference engines are separate. See [installation and release instructions](packaging/README.md).
+Download the [macOS installer](https://github.com/allengeer/gpupipeline/releases) for Apple Silicon, macOS 14+. Double-click the PKG to install private Python, start the scheduler and bridge, and open the menu-bar app. Choose **Edit Widgets → GPU Pipeline** on the desktop. The updated v0.3.1 installer is signed by Lone Star Observatories LLC and notarized by Apple. Models and inference engines are separate. See [installation and release instructions](packaging/README.md).
 
 
 Edit `~/Library/Application Support/GPU Pipeline/config.json`, set model paths and memory estimates, then start the foreground service:
