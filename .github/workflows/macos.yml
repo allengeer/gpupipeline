@@ -1,0 +1,76 @@
+name: macOS tests, benchmarks and release
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      TMPDIR: /tmp
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check release tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')
+          test "$GITHUB_REF_NAME" = "v$version"
+      - run: python3 -m unittest discover -s tests -v
+      - run: swift build --package-path SwiftClient -c release
+      - run: |
+          python3 -m pip install uv
+          brew install llama.cpp
+      - run: scripts/benchmark_ci.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: benchmarks
+          path: |
+            build/reports/**/*.json
+            build/reports/**/*.html
+      - run: scripts/package_macos.sh
+      - name: Verify installer payload and service
+        run: |
+          (cd dist && shasum -a 256 -c *.pkg.sha256)
+          pkgutil --expand-full dist/*.pkg build/expanded
+          test -x build/expanded/core.pkg/Scripts/postinstall
+          codesign --verify --deep --strict build/expanded/core.pkg/Payload/Applications/GPUPipelineDesktop.app
+          scripts/test_macos_package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GPU-Pipeline-macos-arm64
+          path: |
+            dist/*.pkg
+            dist/*.pkg.sha256
+          if-no-files-found: error
+
+  release:
+    needs: verify
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: GPU-Pipeline-macos-arm64
+      - name: Publish verified installer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c *.pkg.sha256
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "GPU Pipeline $GITHUB_REF_NAME" --prerelease \
+            --notes "Unsigned test installer for Apple Silicon, macOS 14+. Gatekeeper may block installation. Installs the service and widget host for the signed-in user. Add GPU Pipeline via Edit Widgets. Models are separate." \
+            *.pkg *.pkg.sha256

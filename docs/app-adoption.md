@@ -1,0 +1,211 @@
+# Client adoption guide
+
+This guide describes how LLM Studio and World Studio can submit inference jobs to the shared GPU Pipeline service. The service owns the llama.cpp/Metal and MLX processes, keeps one model runtime resident, and arbitrates requests from both apps.
+
+## Current app state
+
+LLM Studio currently has a Python inference path in `App/Contents/Resources/studio.py`. Its `complete()` function calls a locally managed OpenAI-compatible endpoint, and its runtime loader starts `llama-server` or `mlx_lm.server` itself. Adopting GPU Pipeline means routing those requests through the service and disabling that app-side model launch for service-managed models.
+
+World Studio has a local Swift client integration in `CreativeInputPanel.swift`. It uses service task metadata to distinguish image-generation models from image helpers such as upscalers.
+
+## Prerequisites shared by both apps
+
+1. Install and start the GPU Pipeline LaunchAgent. The default socket is `~/Library/Application Support/GPU Pipeline/pipeline.sock`.
+2. Add available model aliases to `~/Library/Application Support/GPU Pipeline/config.json`. The current local aliases are `qwen3-8b` and `gemma4-mlx`.
+3. In each app, call `models()` during startup or when opening its model picker. Use the service's `name` as the model identifier in requests. Do not launch a separate local inference process for a request sent to this service.
+4. Keep the client request context as role/content messages. Pass app-owned temperature and output-token settings under `context.options`.
+
+## Shared request and result shape
+
+The client-facing transport is a Unix domain socket. SDKs exchange one newline-terminated JSON object per operation. A request uses a service model alias:
+
+```json
+{
+  "op": "submit",
+  "model": "qwen3-8b",
+  "client": "llm-studio",
+  "priority": 1,
+  "context": {
+    "messages": [
+      {"role": "system", "content": "Be concise."},
+      {"role": "user", "content": "Summarize this code."}
+    ],
+    "options": {"temperature": 0.35, "max_tokens": 1200}
+  }
+}
+```
+
+The first response is an `accepted` event with a request ID. The connection then receives a `completed` event containing the result:
+
+```json
+{
+  "request_id": "...",
+  "status": "succeeded",
+  "model": "qwen3-8b",
+  "output": "...",
+  "input_tokens": 431,
+  "output_tokens": 97,
+  "total_tokens": 528,
+  "token_count_source": "runtime",
+  "queued_seconds": 0.02,
+  "model_load_seconds": 4.8,
+  "inference_seconds": 2.1,
+  "execution_seconds": 6.9,
+  "total_seconds": 6.92,
+  "error": null
+}
+```
+
+Token fields may be null if a runtime does not return usage data. `model_load_seconds` is zero when the selected model is already resident. `queued_seconds` is the time before dispatch. `execution_seconds` includes model loading and inference. `total_seconds` runs from submission through completion.
+
+Priority defaults to zero. Higher values increase the cost of delaying that request in the scheduler's dispatch plan. Keep priority values small and reserve higher values for latency-sensitive interactive work.
+
+## LLM Studio adoption
+
+### Request path
+
+Keep LLM Studio's UI-facing routes, conversation storage, agent tools, and context management. Replace the model selection and inference portion behind `complete()`:
+
+1. Add a service mode or make service-managed models the default. Represent each service model as an LLM Studio model row with its service alias stored alongside the app's existing model ID.
+2. Populate those rows from `InferenceClient.models()`. Preserve the service alias, runtime, model path, context size, and memory estimate in the row metadata.
+3. For a service-managed row, skip LLM Studio's `load_model()` and its `llama-server`/`mlx_lm.server` process lifecycle. Send messages and options to GPU Pipeline instead.
+4. Convert the returned result into the OpenAI-compatible object shape expected by existing internal call sites. Keep recording token use and the returned timings in LLM Studio's conversation/performance metadata.
+5. Leave non-pipeline providers on their existing path during a staged rollout. Apple Intelligence is outside this service's current llama.cpp/MLX scope.
+
+The Python SDK is asynchronous while LLM Studio's `complete()` is currently synchronous. Its HTTP request handlers run on worker threads, so a narrow adapter can call `asyncio.run(client.infer(...))` there. If the request layer becomes async, await the SDK directly instead.
+
+```python
+import asyncio
+import io
+import json
+from gpu_pipeline import InferenceClient
+
+pipeline_client = InferenceClient(client_name="llm-studio")
+
+def pipeline_complete(model_alias, messages, temperature, max_tokens):
+    return asyncio.run(pipeline_client.infer(
+        model_alias,
+        {
+            "messages": messages,
+            "options": {"temperature": temperature, "max_tokens": max_tokens},
+        },
+        priority=1,
+    ))
+
+def as_openai_response(result):
+    payload = {
+        "choices": [{"message": {"role": "assistant", "content": result["output"]}}],
+        "usage": {
+            "prompt_tokens": result["input_tokens"],
+            "completion_tokens": result["output_tokens"],
+            "total_tokens": result["total_tokens"],
+        },
+        "gpu_pipeline": {
+            "request_id": result["request_id"],
+            "timings": {
+                "queued_seconds": result["queued_seconds"],
+                "model_load_seconds": result["model_load_seconds"],
+                "inference_seconds": result["inference_seconds"],
+                "execution_seconds": result["execution_seconds"],
+                "total_seconds": result["total_seconds"],
+            },
+        },
+    }
+    return io.BytesIO(json.dumps(payload).encode())
+```
+
+### Streaming and context notes
+
+GPU Pipeline currently returns a completed response, not incremental tokens. LLM Studio's existing `stream=True` UI path can temporarily wrap the final text in one SSE content chunk followed by `[DONE]`. The UI will show the answer after inference finishes. True token-by-token streaming requires a later service protocol addition.
+
+LLM Studio's `context_manager.py` currently asks the selected runtime to render and tokenize a prompt before inference. The shared socket API does not expose a tokenizer operation. For service-backed rows, keep the conservative local context estimate and use the `context_size` from `models()` as the ceiling. Treat the returned runtime token counts as authoritative after completion.
+
+LLM Studio's native launcher currently allows Python 3.9. The GPU Pipeline package requires Python 3.11 or newer. Either raise that check and ensure the selected interpreter can import the packaged SDK, or keep a small stdlib Unix-socket client shim inside LLM Studio's resources. Do not point the app at the service's internal loopback runtime server.
+
+### LLM Studio validation checklist
+
+- Service model rows appear in the picker with their aliases intact.
+- A chat request reaches the service and does not spawn a second inference process.
+- The returned answer still enters the existing conversation store.
+- Input/output token counts and timings appear in the performance view.
+- The current one-chunk SSE compatibility mode works for chat UI.
+- Agent, coding, and benchmark call sites using `complete()` all use the same service path for service-managed models.
+- A service or socket failure produces an actionable UI error and does not leave the app's runtime lock held.
+
+## World Studio adoption
+
+World Studio can use the included Swift package directly. Add `SwiftClient/` as a local Swift package dependency in Xcode, then create one client for the app lifecycle:
+
+```swift
+import GPUPipelineClient
+
+let inference = InferenceClient(clientName: "world-studio")
+let availableModels = try await inference.models()
+// Bind availableModels to the model picker. Store the selected `name` alias.
+
+let job = try await inference.submit(
+    model: selectedModel.name,
+    context: [
+        "messages": [
+            ["role": "system", "content": "Help create and revise a world."],
+            ["role": "user", "content": userPrompt],
+        ],
+        "options": ["temperature": 0.7, "max_tokens": 1600],
+    ],
+    priority: 1
+)
+
+let result = try await job.result()
+guard result.status == "succeeded" else {
+    throw PipelineClientError.service(result.error ?? "Inference failed")
+}
+worldDocument.appendAssistantText(result.output ?? "")
+usageView.update(input: result.input_tokens, output: result.output_tokens)
+performanceView.update(
+    queue: result.queued_seconds,
+    load: result.model_load_seconds,
+    inference: result.inference_seconds,
+    total: result.total_seconds
+)
+```
+
+The SDK also offers `infer(model:context:priority:)` for a single submit-and-wait call. `submit()` returns a `JobHandle` as soon as the service accepts a request. The handle remains connected while the request runs. If the app loses that connection, retain `requestID` and use `get(requestID:wait:)` to check the result while the service process remains alive.
+
+For image generation, select a model whose service metadata has `task == "image-generation"`, then send a prompt and generation options:
+
+```swift
+let result = try await inference.infer(
+    model: "flux2-klein-mlx",
+    context: [
+        "prompt": "A quiet mountain observatory at dusk",
+        "width": 512,
+        "height": 512,
+        "steps": 20,
+        "guidance": 1.5,
+    ],
+    priority: 1
+)
+guard result.status == "succeeded",
+      let artifact = result.outputPayload?.objectValue,
+      let path = artifact["path"]?.stringValue else {
+    throw PipelineClientError.service(result.error ?? "Image generation failed")
+}
+let imageURL = URL(fileURLWithPath: path)
+```
+
+The current World Studio adapter shows only image-generation aliases in the image model picker and previews the returned PNG. Image references are passed as local paths in `image_paths`. For the `flux2-klein-gguf` alias, GPU Pipeline sends text-only prompts to `/v1/images/generations` and reference-image prompts to `/v1/images/edits` on its private loopback stable-diffusion.cpp worker. The GGUF needs the matching Qwen3 4B GGUF and FLUX.2 VAE paths in its runtime config. The FLUX.2 Klein guide documents 4B GGUF image generation and editing with reference images.
+
+### World Studio validation checklist
+
+- The model picker uses service aliases from `models()` rather than hard-coded paths.
+- The app connects to the default per-user socket and shows an error if the LaunchAgent is unavailable.
+- The UI distinguishes accepted/running work from completed and failed work.
+- Results are associated with the originating world/project and conversation.
+- Token and timing fields are displayed or retained in project telemetry.
+- Disconnecting a client does not falsely report that an accepted job was cancelled. Cancellation is not yet supported by the service.
+
+## Operations and known limits
+
+Check service health with the Swift or Python client's `status()` call. The LaunchAgent also appears as `com.gpupipeline.service` in the current user's launchd domain. The socket is private to that user.
+
+Jobs and request IDs are currently held in memory and are not persisted across service restarts. The protocol has no cancellation or token-stream operation yet. Model aliases must be unique in the service config. Keep all Llama/MLX requests that should share GPU scheduling on GPU Pipeline rather than letting an app launch a private runtime alongside it.

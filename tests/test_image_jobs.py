@@ -1,0 +1,46 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from types import SimpleNamespace
+
+from gpu_pipeline import image_jobs
+
+
+class ImageJobs(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name).resolve()
+        self.source = self.home / 'source.png'
+        self.source.touch()
+        self.model = self.home / 'diffusion_models/qwen_image_edit_2509_int8_convrot.safetensors'
+        self.model.parent.mkdir()
+        self.model.touch()
+        self.cfg = SimpleNamespace(path=str(self.model), task='material-maps', control_path=str(self.source))
+        for mock in (patch.object(image_jobs, 'HOME', self.home),
+                     patch.object(image_jobs, 'executable', return_value='sd-cli')):
+            mock.start()
+            self.addCleanup(mock.stop)
+
+    def test_tatami(self):
+        def render(cmd, cwd, **kwargs):
+            self.assertEqual((cwd / 'input/texture.png').resolve(), self.source)
+            for name in image_jobs.MAPS:
+                (cwd / 'output' / f'comfy-tatami-{name}_00000.png').write_bytes(b'PNG')
+            (cwd / 'output/height.npy').write_bytes(b'array')
+            return SimpleNamespace(returncode=0)
+        with patch('subprocess.run', render):
+            result = image_jobs.run(self.cfg, {'image': str(self.source)})
+        self.assertEqual(set(result['maps']), set(image_jobs.MAPS))
+        self.assertFalse(list(self.home.glob('generated-images/*/models')))
+
+    def test_control(self):
+        self.cfg.task = 'controlled-generation'
+        context = dict(image=str(self.source), prompt='blue sky', control_type='tile')
+        for fields in [dict(strength=2), dict(steps=0), dict(control_type='other'), dict(prompt='')]:
+            with self.assertRaises(ValueError):
+                image_jobs.run(self.cfg, context | fields)
+        with patch('subprocess.run', return_value=SimpleNamespace(returncode=0)):
+            with self.assertRaisesRegex(RuntimeError, 'Missing'):
+                image_jobs.run(self.cfg, context)

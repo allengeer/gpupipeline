@@ -1,0 +1,337 @@
+import Foundation
+import Darwin
+
+public indirect enum PipelineJSONValue: Decodable, Sendable {
+    case object([String: PipelineJSONValue])
+    case array([PipelineJSONValue])
+    case string(String)
+    case integer(Int)
+    case number(Double)
+    case boolean(Bool)
+    case null
+
+    public var stringValue: String? {
+        if case .string(let value) = self { return value }
+        return nil
+    }
+
+    public var objectValue: [String: PipelineJSONValue]? {
+        if case .object(let value) = self { return value }
+        return nil
+    }
+
+    public init(from decoder: Decoder) throws {
+        let value = try decoder.singleValueContainer()
+        if value.decodeNil() { self = .null }
+        else if let decoded = try? value.decode(Bool.self) { self = .boolean(decoded) }
+        else if let decoded = try? value.decode(Int.self) { self = .integer(decoded) }
+        else if let decoded = try? value.decode(Double.self) { self = .number(decoded) }
+        else if let decoded = try? value.decode(String.self) { self = .string(decoded) }
+        else if let decoded = try? value.decode([PipelineJSONValue].self) { self = .array(decoded) }
+        else { self = .object(try value.decode([String: PipelineJSONValue].self)) }
+    }
+}
+
+public struct InferenceResult: Decodable, Sendable {
+    public let request_id: String
+    public let status: String
+    public let output: String?
+    public let outputPayload: PipelineJSONValue?
+    public let error: String?
+    public let model: String?
+    public let input_tokens: Int?
+    public let output_tokens: Int?
+    public let total_tokens: Int?
+    public let token_count_source: String?
+    public let queued_seconds: Double?
+    public let model_load_seconds: Double?
+    public let inference_seconds: Double?
+    public let execution_seconds: Double?
+    public let total_seconds: Double?
+
+    private enum CodingKeys: String, CodingKey {
+        case request_id, status, output, error, model, input_tokens, output_tokens
+        case total_tokens, token_count_source, queued_seconds, model_load_seconds
+        case inference_seconds, execution_seconds, total_seconds
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        request_id = try values.decode(String.self, forKey: .request_id)
+        status = try values.decode(String.self, forKey: .status)
+        outputPayload = try? values.decode(PipelineJSONValue.self, forKey: .output)
+        output = outputPayload?.stringValue
+        error = try values.decodeIfPresent(String.self, forKey: .error)
+        model = try values.decodeIfPresent(String.self, forKey: .model)
+        input_tokens = try values.decodeIfPresent(Int.self, forKey: .input_tokens)
+        output_tokens = try values.decodeIfPresent(Int.self, forKey: .output_tokens)
+        total_tokens = try values.decodeIfPresent(Int.self, forKey: .total_tokens)
+        token_count_source = try values.decodeIfPresent(String.self, forKey: .token_count_source)
+        queued_seconds = try values.decodeIfPresent(Double.self, forKey: .queued_seconds)
+        model_load_seconds = try values.decodeIfPresent(Double.self, forKey: .model_load_seconds)
+        inference_seconds = try values.decodeIfPresent(Double.self, forKey: .inference_seconds)
+        execution_seconds = try values.decodeIfPresent(Double.self, forKey: .execution_seconds)
+        total_seconds = try values.decodeIfPresent(Double.self, forKey: .total_seconds)
+    }
+}
+
+public struct ModelInfo: Decodable, Sendable {
+    public let name: String
+    public let runtime: String
+    public let path: String
+    public let memory_bytes: Int
+    public let context_size: Int
+    public let task: String?
+    public let modalities: [String]?
+}
+
+public enum PipelineClientError: Error, LocalizedError {
+    case socket(String)
+    case service(String)
+    case invalidResponse(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .socket(let detail): return "GPU Pipeline socket error: \(detail)"
+        case .service(let detail): return "GPU Pipeline service error: \(detail)"
+        case .invalidResponse(let detail): return "Invalid GPU Pipeline response: \(detail)"
+        }
+    }
+}
+
+public actor JobHandle {
+    public nonisolated let requestID: String
+    private var descriptor: Int32?
+    private var buffered = Data()
+
+    fileprivate init(requestID: String, descriptor: Int32, buffered: Data) {
+        self.requestID = requestID
+        self.descriptor = descriptor
+        self.buffered = buffered
+    }
+
+    public func result() async throws -> InferenceResult {
+        guard let fd = descriptor else {
+            throw PipelineClientError.socket("completion stream is already closed")
+        }
+        descriptor = nil
+        var data = buffered
+        buffered = Data()
+        return try await Task.detached {
+            defer { Darwin.close(fd) }
+            let completed = try InferenceClient.readObject(fd: fd, buffered: &data)
+            if let error = completed["error"] as? String { throw PipelineClientError.service(error) }
+            guard completed["event"] as? String == "completed", let result = completed["result"] else {
+                throw PipelineClientError.invalidResponse(String(describing: completed))
+            }
+            let resultData = try JSONSerialization.data(withJSONObject: result)
+            return try JSONDecoder().decode(InferenceResult.self, from: resultData)
+        }.value
+    }
+
+    public func close() {
+        if let descriptor {
+            Darwin.close(descriptor)
+            self.descriptor = nil
+        }
+    }
+}
+
+/// Swift client for the shared per-user GPU Pipeline Unix-socket service.
+public struct InferenceClient: Sendable {
+    public let socketPath: String
+    public let clientName: String
+    public let loopbackPort: UInt16?
+
+    public init(
+        socketPath: String? = nil,
+        loopbackPort: UInt16? = nil,
+        clientName: String
+    ) {
+        if let socketPath {
+            self.socketPath = socketPath
+        } else if let account = getpwuid(getuid()) {
+            // WidgetKit runs extensions from a containerized HOME. The passwd
+            // record retains the user's real home, where the service socket lives.
+            let home = String(cString: account.pointee.pw_dir)
+            self.socketPath = home + "/Library/Application Support/GPU Pipeline/pipeline.sock"
+        } else {
+            self.socketPath = NSHomeDirectory() + "/Library/Application Support/GPU Pipeline/pipeline.sock"
+        }
+        self.loopbackPort = loopbackPort
+        self.clientName = clientName
+    }
+
+    /// Submit and wait for a completion event. The service retains the job if
+    /// the client disconnects, so the request ID can be used with `get` later.
+    public func infer(
+        model: String,
+        context: Any,
+        priority: Int = 0,
+        requestID: String = UUID().uuidString
+    ) async throws -> InferenceResult {
+        let handle = try await submit(model: model, context: context, priority: priority, requestID: requestID)
+        return try await handle.result()
+    }
+
+    public func submit(
+        model: String,
+        context: Any,
+        priority: Int = 0,
+        requestID: String = UUID().uuidString
+    ) async throws -> JobHandle {
+        let path = socketPath
+        let name = clientName
+        return try await Task.detached {
+            let fd = try Self.connect(path: path)
+            var keepConnection = false
+            defer { if !keepConnection { close(fd) } }
+            try Self.send(["op": "submit", "model": model, "context": context,
+                           "priority": priority, "request_id": requestID, "client": name], fd: fd)
+            var buffered = Data()
+            let accepted = try Self.readObject(fd: fd, buffered: &buffered)
+            if let error = accepted["error"] as? String { throw PipelineClientError.service(error) }
+            guard accepted["event"] as? String == "accepted" else {
+                throw PipelineClientError.invalidResponse(String(describing: accepted))
+            }
+            keepConnection = true
+            return JobHandle(requestID: requestID, descriptor: fd, buffered: buffered)
+        }.value
+    }
+
+    public func get(requestID: String, wait: Bool = false) async throws -> InferenceResult? {
+        let path = socketPath
+        return try await Task.detached {
+            let fd = try Self.connect(path: path)
+            defer { close(fd) }
+            try Self.send(["op": wait ? "wait" : "get", "request_id": requestID], fd: fd)
+            var buffered = Data()
+            let object = try Self.readObject(fd: fd, buffered: &buffered)
+            if let error = object["error"] as? String { throw PipelineClientError.service(error) }
+            guard let result = object["result"], !(result is NSNull) else { return nil }
+            let data = try JSONSerialization.data(withJSONObject: result)
+            return try JSONDecoder().decode(InferenceResult.self, from: data)
+        }.value
+    }
+
+    public func models() async throws -> [ModelInfo] {
+        let path = socketPath
+        return try await Task.detached {
+            let object = try Self.call(["op": "models"], path: path)
+            if let error = object["error"] as? String { throw PipelineClientError.service(error) }
+            guard let values = object["models"] else {
+                throw PipelineClientError.invalidResponse(String(describing: object))
+            }
+            let data = try JSONSerialization.data(withJSONObject: values)
+            return try JSONDecoder().decode([ModelInfo].self, from: data)
+        }.value
+    }
+
+    public func status() async throws -> [String: Any] {
+        let path = socketPath
+        let port = loopbackPort
+        return try await Task.detached { try Self.call(["op": "status"], path: path, loopbackPort: port) }.value
+    }
+
+    private static func call(_ object: [String: Any], path: String, loopbackPort: UInt16? = nil) throws -> [String: Any] {
+        let fd: Int32
+        if let loopbackPort {
+            fd = try connect(port: loopbackPort)
+        } else {
+            fd = try connect(path: path)
+        }
+        defer { Darwin.close(fd) }
+        try send(object, fd: fd)
+        var buffered = Data()
+        return try readObject(fd: fd, buffered: &buffered)
+    }
+
+    private static func connect(port: UInt16) throws -> Int32 {
+        let fd = socket(AF_INET, SOCK_STREAM, 0)
+        guard fd >= 0 else { throw PipelineClientError.socket(String(cString: strerror(errno))) }
+        var noSignal: Int32 = 1
+        _ = withUnsafePointer(to: &noSignal) {
+            setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, $0, socklen_t(MemoryLayout<Int32>.size))
+        }
+        var address = sockaddr_in()
+        address.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        address.sin_family = sa_family_t(AF_INET)
+        address.sin_port = port.bigEndian
+        _ = "127.0.0.1".withCString { inet_pton(AF_INET, $0, &address.sin_addr) }
+        let result = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+            }
+        }
+        guard result == 0 else {
+            let detail = String(cString: strerror(errno))
+            close(fd)
+            throw PipelineClientError.socket(detail)
+        }
+        return fd
+    }
+
+    private static func connect(path: String) throws -> Int32 {
+        guard path.utf8.count < MemoryLayout.size(ofValue: sockaddr_un().sun_path) - 1 else {
+            throw PipelineClientError.socket("socket path is too long")
+        }
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        guard fd >= 0 else { throw PipelineClientError.socket(String(cString: strerror(errno))) }
+        var noSignal: Int32 = 1
+        _ = withUnsafePointer(to: &noSignal) {
+            setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, $0, socklen_t(MemoryLayout<Int32>.size))
+        }
+        var address = sockaddr_un()
+        address.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
+        address.sun_family = sa_family_t(AF_UNIX)
+        let bytes = path.utf8CString.map { UInt8(bitPattern: $0) }
+        withUnsafeMutableBytes(of: &address.sun_path) { destination in
+            _ = destination.initializeMemory(as: UInt8.self, from: bytes)
+        }
+        let result = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.connect(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+            }
+        }
+        guard result == 0 else {
+            let detail = String(cString: strerror(errno))
+            close(fd)
+            throw PipelineClientError.socket(detail)
+        }
+        return fd
+    }
+
+    private static func send(_ object: [String: Any], fd: Int32) throws {
+        let data = try JSONSerialization.data(withJSONObject: object, options: [.fragmentsAllowed]) + Data([10])
+        try data.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            var sent = 0
+            while sent < raw.count {
+                let count = Darwin.write(fd, base.advanced(by: sent), raw.count - sent)
+                if count < 0 && errno == EINTR { continue }
+                guard count > 0 else { throw PipelineClientError.socket(String(cString: strerror(errno))) }
+                sent += count
+            }
+        }
+    }
+
+    fileprivate static func readObject(fd: Int32, buffered data: inout Data) throws -> [String: Any] {
+        var buffer = [UInt8](repeating: 0, count: 8192)
+        while data.count < 16 * 1024 * 1024 {
+            if let newline = data.firstIndex(of: 10) {
+                let line = data[..<newline]
+                data.removeSubrange(...newline)
+                let object = try JSONSerialization.jsonObject(with: Data(line))
+                guard let result = object as? [String: Any] else {
+                    throw PipelineClientError.invalidResponse(String(describing: object))
+                }
+                return result
+            }
+            let count = Darwin.read(fd, &buffer, buffer.count)
+            if count < 0 && errno == EINTR { continue }
+            guard count > 0 else { throw PipelineClientError.socket("service closed before replying") }
+            data.append(contentsOf: buffer.prefix(count))
+        }
+        throw PipelineClientError.invalidResponse("response exceeded 16 MiB")
+    }
+}

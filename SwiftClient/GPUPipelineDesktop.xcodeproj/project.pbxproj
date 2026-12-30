@@ -1,0 +1,516 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0262DCDE2AB9D09DA2860598 /* GPUPipelineWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 406BE18E719BAB5B47706866 /* GPUPipelineWidget.swift */; };
+		2AC931A99A8EDD7A5AFA47E0 /* GPUPipelineClient in Frameworks */ = {isa = PBXBuildFile; productRef = A4204F40C0D9D592A7E72F33 /* GPUPipelineClient */; };
+		47EF93AAF1D8D8C39DD91CC3 /* GPUPipelineDesktop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B81B857F703E8C4804E3E02 /* GPUPipelineDesktop.swift */; };
+		4AA111A7C79AAE0E17DC4143 /* GPUPipelineWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 292DB4526077B28D0717FAB1 /* GPUPipelineWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		50EDAEBE3DEE6F4CF8ABCA48 /* GPUPipelineClient in Frameworks */ = {isa = PBXBuildFile; productRef = 572FE9C31DD8BF812C0D601B /* GPUPipelineClient */; };
+		8FAF08C8EEB86569F80FFBF0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 909A15087D1255F427A1BA5A /* Assets.xcassets */; };
+		E448793F3F18672E940552D4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D48E04AA206AD070D6661E74 /* Assets.xcassets */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		5E72DECD99698EE121F58864 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7250BC7B7F13F1609E54B39E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = F7E9356E0EFAC952F446705B;
+			remoteInfo = GPUPipelineWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		8C321D2B7885891A9F927F98 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				4AA111A7C79AAE0E17DC4143 /* GPUPipelineWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		036CF67A52EF00C8625452EA /* GPUPipelineWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GPUPipelineWidget.entitlements; sourceTree = "<group>"; };
+		292DB4526077B28D0717FAB1 /* GPUPipelineWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = GPUPipelineWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		2A03CB4246026D017251A0BC /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		2B81B857F703E8C4804E3E02 /* GPUPipelineDesktop.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPUPipelineDesktop.swift; sourceTree = "<group>"; };
+		406BE18E719BAB5B47706866 /* GPUPipelineWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPUPipelineWidget.swift; sourceTree = "<group>"; };
+		7633DC658FBA087A794AADD0 /* GPUPipelineDesktop.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GPUPipelineDesktop.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		909A15087D1255F427A1BA5A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B43AA8767DB0A6F5AED7469A /* SwiftClient */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SwiftClient; path = .; sourceTree = SOURCE_ROOT; };
+		C32494D0AED10C7C3073C958 /* GPUPipelineDesktop.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GPUPipelineDesktop.entitlements; sourceTree = "<group>"; };
+		D48E04AA206AD070D6661E74 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		73455E169BC05011081F0A4E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2AC931A99A8EDD7A5AFA47E0 /* GPUPipelineClient in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		769F108E52F1C40E0CED10D4 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				50EDAEBE3DEE6F4CF8ABCA48 /* GPUPipelineClient in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		05DD116DF681204F5226EDBE /* GPUPipelineWidget */ = {
+			isa = PBXGroup;
+			children = (
+				909A15087D1255F427A1BA5A /* Assets.xcassets */,
+				036CF67A52EF00C8625452EA /* GPUPipelineWidget.entitlements */,
+				406BE18E719BAB5B47706866 /* GPUPipelineWidget.swift */,
+				2A03CB4246026D017251A0BC /* Info.plist */,
+			);
+			path = GPUPipelineWidget;
+			sourceTree = "<group>";
+		};
+		580343B223468B516B740A69 /* GPUWidgetHost */ = {
+			isa = PBXGroup;
+			children = (
+				D48E04AA206AD070D6661E74 /* Assets.xcassets */,
+				C32494D0AED10C7C3073C958 /* GPUPipelineDesktop.entitlements */,
+				2B81B857F703E8C4804E3E02 /* GPUPipelineDesktop.swift */,
+			);
+			path = GPUWidgetHost;
+			sourceTree = "<group>";
+		};
+		5BD2B9EF5F55D94DD730C0D9 /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				B43AA8767DB0A6F5AED7469A /* SwiftClient */,
+			);
+			name = Packages;
+			sourceTree = "<group>";
+		};
+		7043EDE2929095C9911F00C0 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				05DD116DF681204F5226EDBE /* GPUPipelineWidget */,
+				580343B223468B516B740A69 /* GPUWidgetHost */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		DB4EC64F79C8713B33590B94 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7633DC658FBA087A794AADD0 /* GPUPipelineDesktop.app */,
+				292DB4526077B28D0717FAB1 /* GPUPipelineWidget.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		DCBCAAD3EE92E8107EFF3616 = {
+			isa = PBXGroup;
+			children = (
+				5BD2B9EF5F55D94DD730C0D9 /* Packages */,
+				7043EDE2929095C9911F00C0 /* Sources */,
+				DB4EC64F79C8713B33590B94 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A5C0C5CBB43E89F2F800710F /* GPUPipelineDesktop */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0EC2FB68D79CCAD250120B79 /* Build configuration list for PBXNativeTarget "GPUPipelineDesktop" */;
+			buildPhases = (
+				2656FCA9AA0476E0A5A7ABAB /* Sources */,
+				87B34531C8BD6AE94B2160B2 /* Resources */,
+				73455E169BC05011081F0A4E /* Frameworks */,
+				8C321D2B7885891A9F927F98 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				6C70C9A81BC0C0610EC8D432 /* PBXTargetDependency */,
+			);
+			name = GPUPipelineDesktop;
+			packageProductDependencies = (
+				A4204F40C0D9D592A7E72F33 /* GPUPipelineClient */,
+			);
+			productName = GPUPipelineDesktop;
+			productReference = 7633DC658FBA087A794AADD0 /* GPUPipelineDesktop.app */;
+			productType = "com.apple.product-type.application";
+		};
+		F7E9356E0EFAC952F446705B /* GPUPipelineWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A992002BEE8F6C63C517443B /* Build configuration list for PBXNativeTarget "GPUPipelineWidget" */;
+			buildPhases = (
+				FE7151DE882546FB73296165 /* Sources */,
+				3D171F5CDF1B0037CB71C5C8 /* Resources */,
+				769F108E52F1C40E0CED10D4 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = GPUPipelineWidget;
+			packageProductDependencies = (
+				572FE9C31DD8BF812C0D601B /* GPUPipelineClient */,
+			);
+			productName = GPUPipelineWidget;
+			productReference = 292DB4526077B28D0717FAB1 /* GPUPipelineWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		7250BC7B7F13F1609E54B39E /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = 7D0668D23D54BFA73188E84C /* Build configuration list for PBXProject "GPUPipelineDesktop" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = DCBCAAD3EE92E8107EFF3616;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				2D6427CDECFCBBE55639362A /* XCLocalSwiftPackageReference "." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = DB4EC64F79C8713B33590B94 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A5C0C5CBB43E89F2F800710F /* GPUPipelineDesktop */,
+				F7E9356E0EFAC952F446705B /* GPUPipelineWidget */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		3D171F5CDF1B0037CB71C5C8 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8FAF08C8EEB86569F80FFBF0 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		87B34531C8BD6AE94B2160B2 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E448793F3F18672E940552D4 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		2656FCA9AA0476E0A5A7ABAB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				47EF93AAF1D8D8C39DD91CC3 /* GPUPipelineDesktop.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FE7151DE882546FB73296165 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0262DCDE2AB9D09DA2860598 /* GPUPipelineWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		6C70C9A81BC0C0610EC8D432 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = F7E9356E0EFAC952F446705B /* GPUPipelineWidget */;
+			targetProxy = 5E72DECD99698EE121F58864 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		01A6EBAC2E60059FA6C89657 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		15F7E4A9830FE0547C206ECD /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Sources/GPUWidgetHost/GPUPipelineDesktop.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSUIElement = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gpupipeline.desktop;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.9;
+			};
+			name = Debug;
+		};
+		25C41EDC3BA74FF69DD26B63 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Sources/GPUPipelineWidget/GPUPipelineWidget.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Sources/GPUPipelineWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gpupipeline.desktop.widget;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.9;
+			};
+			name = Release;
+		};
+		2A1CF1D18F1028E3A5864D19 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Sources/GPUPipelineWidget/GPUPipelineWidget.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Sources/GPUPipelineWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gpupipeline.desktop.widget;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.9;
+			};
+			name = Debug;
+		};
+		C76D2118CE4BD5334DC04BC3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Sources/GPUWidgetHost/GPUPipelineDesktop.entitlements;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_APP_SANDBOX = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSUIElement = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.gpupipeline.desktop;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.9;
+			};
+			name = Release;
+		};
+		F148B8B024568C963377D17A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		0EC2FB68D79CCAD250120B79 /* Build configuration list for PBXNativeTarget "GPUPipelineDesktop" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				15F7E4A9830FE0547C206ECD /* Debug */,
+				C76D2118CE4BD5334DC04BC3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7D0668D23D54BFA73188E84C /* Build configuration list for PBXProject "GPUPipelineDesktop" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				01A6EBAC2E60059FA6C89657 /* Debug */,
+				F148B8B024568C963377D17A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A992002BEE8F6C63C517443B /* Build configuration list for PBXNativeTarget "GPUPipelineWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2A1CF1D18F1028E3A5864D19 /* Debug */,
+				25C41EDC3BA74FF69DD26B63 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		2D6427CDECFCBBE55639362A /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		572FE9C31DD8BF812C0D601B /* GPUPipelineClient */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GPUPipelineClient;
+		};
+		A4204F40C0D9D592A7E72F33 /* GPUPipelineClient */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = GPUPipelineClient;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = 7250BC7B7F13F1609E54B39E /* Project object */;
+}

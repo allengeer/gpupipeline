@@ -1,0 +1,12 @@
+{
+  "memory_budget_bytes": 536870912,
+  "models": [{
+    "name": "stories15M",
+    "runtime": "llama.cpp",
+    "path": "build/ci.gguf",
+    "memory_bytes": 134217728,
+    "context_size": 2048,
+    "gpu_layers": 0,
+    "max_tokens": 32
+  }]
+}

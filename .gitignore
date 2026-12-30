@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+.DS_Store
+.build/
+.swiftpm/
+xcuserdata/
+benchmarks/results/
+build/
+dist/
+*.egg-info/
+__pycache__/

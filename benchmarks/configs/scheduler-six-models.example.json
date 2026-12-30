@@ -1,0 +1,64 @@
+{
+  "memory_budget_bytes": 0,
+  "models": [
+    {
+      "name": "gemma4-mlx",
+      "runtime": "mlx",
+      "task": "ltx-encoder",
+      "path": "/Volumes/RAIDS/llms/Gemma4-12B-LTX25-Q4",
+      "memory_bytes": 12884901888,
+      "context_size": 8192,
+      "max_tokens": 1024
+    },
+    {
+      "name": "qwen4-35b",
+      "runtime": "llama.cpp",
+      "task": "chat",
+      "path": "/Volumes/RAIDS/llms/Qwen4-35B-A3B/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+      "memory_bytes": 30000000000,
+      "context_size": 8192,
+      "gpu_layers": 99,
+      "max_tokens": 1024
+    },
+    {
+      "name": "qwen3-8b",
+      "runtime": "llama.cpp",
+      "task": "chat",
+      "path": "/Volumes/RAIDS/llms/Huihui-Qwen3-8B-abliterated-v2-Q4_K_M.gguf",
+      "memory_bytes": 10737418240,
+      "context_size": 8192,
+      "gpu_layers": 99,
+      "max_tokens": 1024,
+      "chat_template_kwargs": {"enable_thinking": false}
+    },
+    {
+      "name": "qwen3-reranker-0.6b",
+      "runtime": "llama.cpp",
+      "task": "rerank",
+      "path": "/Volumes/RAIDS/llms/Qwen3-Reranker-0.6B/Qwen3-Reranker-0.6B.Q4_K_M.gguf",
+      "memory_bytes": 1073741824,
+      "context_size": 8192,
+      "gpu_layers": 99
+    },
+    {
+      "name": "qwen3-embedding-0.6b",
+      "runtime": "llama.cpp",
+      "task": "embedding",
+      "pooling": "last",
+      "path": "/Volumes/RAIDS/llms/Qwen3-Embedding-0.6B/Qwen3-Embedding-0.6B.Q4_K_M.gguf",
+      "memory_bytes": 1073741824,
+      "context_size": 8192,
+      "gpu_layers": 99
+    },
+    {
+      "name": "glm-4.7-flash",
+      "runtime": "llama.cpp",
+      "task": "chat",
+      "path": "/Volumes/RAIDS/llms/GLM-4.7-Flash/GLM-4.7-Flash-Q4_K.gguf",
+      "memory_bytes": 21474836480,
+      "context_size": 8192,
+      "gpu_layers": 99,
+      "max_tokens": 1024
+    }
+  ]
+}

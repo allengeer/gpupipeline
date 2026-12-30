@@ -1,0 +1,8 @@
+#!/bin/bash
+set -euo pipefail
+cd /
+user="$(stat -f %Su /dev/console)"
+case "$user" in root|loginwindow|_mbsetupuser|"") echo "Sign in to a desktop session first." >&2; exit 1;; esac
+uid_value="$(id -u "$user")"
+exec /bin/launchctl asuser "$uid_value" /usr/bin/sudo -H -u "$user" -- \
+  "/Library/Application Support/GPU Pipeline Installer/install.sh"

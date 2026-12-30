@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="GPUPipeline icon">
+  <rect width="512" height="512" rx="116" fill="#F7F8FA"/>
+  <path d="M112 244h30c25 0 25 34 50 34h15m148 0h15c25 0 25-34 50-34h-20" fill="none" stroke="#4169F5" stroke-width="28" stroke-linecap="round"/>
+  <rect x="66" y="198" width="94" height="94" rx="24" fill="#17233B"/>
+  <rect x="190" y="176" width="132" height="132" rx="30" fill="#4169F5"/>
+  <rect x="352" y="198" width="94" height="94" rx="24" fill="#17233B"/>
+</svg>
