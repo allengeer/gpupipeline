@@ -23,3 +23,5 @@ Run Python unit tests, Swift release build, Swift client integration checks and 
 
 ## Deviations
 Allen added per-model input resolution during implementation. Add `gpu_pipeline/inputs.py` for shared input rules and normalize both direct and chained requests before loading. Extend `gpu_pipeline/mflux_image_server.py` to use the installed Klein edit implementation when available, keeping the original text-only fallback, and correct `docs/models/flux2-klein-mlx.md`. Publish constraints to both clients. Cover mixed prompt and reference inputs, count limits, unsupported edits and missing files in the chain tests. Keep the existing single-runtime budget and never silently drop a reference.
+
+Release preparation adds the requested version bump in pyproject.toml, SwiftClient/project.yml and the generated Xcode project. Use 0.4.0 (build 5) for this feature release and verify both bundles.
