@@ -110,6 +110,14 @@ private struct GPUPipelineWidgetView: View {
         return entry.activeModel == nil ? "Idle" : "Running"
     }
 
+    private var pauseDescription: String {
+        switch entry.metrics.pauseReason {
+        case "worker_shutdown_failed": return "Worker failed to stop"
+        case "critical_memory_pressure": return "Critical memory pressure"
+        default: return "Waiting to resume"
+        }
+    }
+
     private var accent: Color { entry.loadingModel != nil || entry.metrics.loadsPaused ? amber : aqua }
     private var stale: Bool { entry.metrics.staleAt.map { entry.date >= $0 } ?? false }
 
@@ -156,9 +164,7 @@ private struct GPUPipelineWidgetView: View {
                     Spacer(minLength: 2)
                 }
                 Text(activity).bold().foregroundStyle(accent)
-                    .accessibilityHint(entry.metrics.loadsPaused
-                        ? (entry.metrics.pauseReason == "worker_shutdown_failed"
-                            ? "The worker failed to stop" : "Waiting for memory pressure to ease") : "")
+                    .accessibilityHint(entry.metrics.loadsPaused ? pauseDescription : "")
                 if entry.connected && !small {
                     Text("· \(entry.queue.count) queued").foregroundStyle(muted)
                 }
@@ -172,6 +178,8 @@ private struct GPUPipelineWidgetView: View {
                 HStack(spacing: 3) {
                     if small {
                         Text("\(entry.queue.count) queued")
+                    } else if entry.metrics.loadsPaused {
+                        Text(pauseDescription).foregroundStyle(amber)
                     } else {
                         Text(entry.loadingModel ?? entry.activeModel ?? "Ready for work")
                             .truncationMode(.middle)
