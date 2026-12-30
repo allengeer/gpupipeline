@@ -38,6 +38,22 @@ Times are medians of four six-request batches per policy. Interleaved jobs benef
 
 [See all 240 request timings, test conditions and reproduction code](https://github.com/allengeer/gpupipeline/wiki/Retrieval-Experiment).
 
+## Five models in a 20-job queue
+
+Five synthetic workloads each placed **20 independent jobs from five models** in the queue before dispatch. Across two rounds per policy on an Apple M4 Max, GPU Pipeline's default scheduler completed 200 jobs in **96.03 s** versus **197.35 s** with first-in, first-out (FIFO) scheduling. That gives **2.05× throughput** and **51.3% less elapsed time**. Model loads fell from 144 to 61.
+
+| Workload | FIFO mean | Default mean | Speedup | Loads across both rounds, FIFO → default |
+| --- | --- | --- | --- | --- |
+| Sports highlights | 24.93 s | 10.12 s | 2.46× | 40 → 11 |
+| Product catalog | 31.04 s | 9.44 s | 3.29× | 34 → 14 |
+| Live newsroom | 18.55 s | 6.80 s | 2.73× | 32 → 10 |
+| Property tours | 16.67 s | 14.12 s | 1.18× | 28 → 16 |
+| Archive backfill | 7.48 s | 7.53 s | 0.99× | 10 → 10 |
+
+Each time is the mean of two 20-job batches with the policy order reversed in round two. The archive control already grouped jobs by model and showed no benefit. Two unusually slow Core ML loads affected the product catalog FIFO result. Excluding that workload entirely gives **1.75× throughput**. These are scheduling results on a shared Mac with real inference and small synthetic inputs.
+
+[Detailed results, priority latency and reproduction steps](https://github.com/allengeer/gpupipeline/wiki/Mixed-Queue-Experiment) · [400 job timings](docs/benchmarks/mixed-queue.csv) · [Benchmark script](benchmarks/benchmark_mixed_queue.py)
+
 ## Start the service
 
 Install the package in a Python 3.11+ environment:
