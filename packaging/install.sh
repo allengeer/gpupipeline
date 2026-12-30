@@ -99,7 +99,7 @@ if [[ "${GPU_PIPELINE_NO_LAUNCH:-0}" == "1" ]]; then
   echo "GPU Pipeline installed. LaunchAgent startup was skipped by request."
 else
   # Stop only the current user's installed host before loading the replacement.
-  host_pattern='^(/Applications|/Users/[^/]+/Applications)/GPUPipelineDesktop[.]app/Contents/MacOS/GPUPipelineDesktop( |$)'
+  host_pattern='^(/Applications|/Users/[^/]+/Applications)/(GPUPipelineDesktop[.]localized/)?GPUPipelineDesktop[.]app/Contents/MacOS/GPUPipelineDesktop( |$)'
   /usr/bin/pkill -TERM -u "$UID_VALUE" -f "$host_pattern" || true
   for attempt in {1..50}; do
     /usr/bin/pgrep -u "$UID_VALUE" -f "$host_pattern" >/dev/null || break
