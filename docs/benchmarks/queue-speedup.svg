@@ -1,0 +1,380 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1040" viewBox="0 0 1600 1040" role="img" aria-labelledby="title desc"><title id="title">How GPU Pipeline saves time by reusing models</title><desc id="desc">Sports highlights round two. FIFO runs jobs 1 through 20 in order in 22.34 seconds. GPU Pipeline groups the same jobs by model in 9.44 seconds, reducing model loads from 20 to 5.</desc>
+<rect x="0" y="0" width="1600" height="1040" rx="0" fill="#0c1625"/>
+<text x="64" y="61" fill="#64edc0" font-family="Arial, sans-serif" font-size="21" font-weight="700" text-anchor="start" letter-spacing="2">GPU PIPELINE    /    SCHEDULING</text>
+<text x="1536" y="61" fill="#b4c4d7" font-family="Arial, sans-serif" font-size="19" font-weight="700" text-anchor="end" letter-spacing="1">SPORTS HIGHLIGHTS     •     ROUND 2     /     M4 MAX</text>
+<text x="61" y="146" fill="#f6f8fc" font-family="Arial, sans-serif" font-size="66" font-weight="700" text-anchor="start" letter-spacing="0">Same 20 jobs. Fewer model loads.</text>
+<text x="64" y="197" fill="#b4c4d7" font-family="Arial, sans-serif" font-size="29" font-weight="400" text-anchor="start" letter-spacing="0">Each cube is a job, numbered by arrival. Its color identifies the model it needs.</text>
+<rect x="64" y="235" width="24" height="24" rx="5" fill="#65c2ff"/>
+<text x="99" y="256" fill="#f6f8fc" font-family="Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" letter-spacing="0">Embedding</text>
+<rect x="330" y="235" width="24" height="24" rx="5" fill="#c2a3ff"/>
+<text x="365" y="256" fill="#f6f8fc" font-family="Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" letter-spacing="0">Reranking</text>
+<rect x="590" y="235" width="24" height="24" rx="5" fill="#ffbf68"/>
+<text x="625" y="256" fill="#f6f8fc" font-family="Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" letter-spacing="0">Depth estimation</text>
+<rect x="922" y="235" width="24" height="24" rx="5" fill="#62e4be"/>
+<text x="957" y="256" fill="#f6f8fc" font-family="Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" letter-spacing="0">Frame interpolation</text>
+<rect x="1306" y="235" width="24" height="24" rx="5" fill="#ff8c9c"/>
+<text x="1341" y="256" fill="#f6f8fc" font-family="Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" letter-spacing="0">Upscaling</text>
+<rect x="64" y="297" width="1472" height="2" rx="0" fill="#2a3a50"/>
+<text x="64" y="354" fill="#f6f8fc" font-family="Arial, sans-serif" font-size="36" font-weight="700" text-anchor="start" letter-spacing="0">FIFO  /  Arrival order</text>
+<text x="1536" y="354" fill="#f6f8fc" font-family="Arial, sans-serif" font-size="33" font-weight="700" text-anchor="end" letter-spacing="0">20 model loads</text>
+<text x="64" y="396" fill="#b4c4d7" font-family="Arial, sans-serif" font-size="26" font-weight="400" text-anchor="start" letter-spacing="0">Every job needs a different model from the one before it.</text>
+<g transform="translate(64.0 426)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#65c2ff"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#65c2ff"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#65c2ff"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">1</text>
+</g>
+<rect x="64.0" y="501" width="70" height="5" rx="2" fill="#65c2ff"/>
+<g transform="translate(137.8 426)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#c2a3ff"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#c2a3ff"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#c2a3ff"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">2</text>
+</g>
+<rect x="137.8" y="501" width="70" height="5" rx="2" fill="#c2a3ff"/>
+<g transform="translate(211.6 426)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffbf68"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#ffbf68"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#ffbf68"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">3</text>
+</g>
+<rect x="211.6" y="501" width="70" height="5" rx="2" fill="#ffbf68"/>
+<g transform="translate(285.4 426)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#62e4be"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#62e4be"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#62e4be"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">4</text>
+</g>
+<rect x="285.4" y="501" width="70" height="5" rx="2" fill="#62e4be"/>
+<g transform="translate(359.2 426)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#ff8c9c"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#ff8c9c"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#ff8c9c"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">5</text>
+</g>
+<rect x="359.2" y="501" width="70" height="5" rx="2" fill="#ff8c9c"/>
+<g transform="translate(433.0 426)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#65c2ff"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#65c2ff"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#65c2ff"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">6</text>
+</g>
+<rect x="433.0" y="501" width="70" height="5" rx="2" fill="#65c2ff"/>
+<g transform="translate(506.79999999999995 426)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#c2a3ff"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#c2a3ff"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#c2a3ff"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">7</text>
+</g>
+<rect x="506.79999999999995" y="501" width="70" height="5" rx="2" fill="#c2a3ff"/>
+<g transform="translate(580.6 426)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffbf68"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#ffbf68"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#ffbf68"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">8</text>
+</g>
+<rect x="580.6" y="501" width="70" height="5" rx="2" fill="#ffbf68"/>
+<g transform="translate(654.4 426)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#62e4be"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#62e4be"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#62e4be"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">9</text>
+</g>
+<rect x="654.4" y="501" width="70" height="5" rx="2" fill="#62e4be"/>
+<g transform="translate(728.1999999999999 426)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#ff8c9c"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#ff8c9c"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#ff8c9c"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">10</text>
+</g>
+<rect x="728.1999999999999" y="501" width="70" height="5" rx="2" fill="#ff8c9c"/>
+<g transform="translate(802.0 426)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#65c2ff"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#65c2ff"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#65c2ff"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">11</text>
+</g>
+<rect x="802.0" y="501" width="70" height="5" rx="2" fill="#65c2ff"/>
+<g transform="translate(875.8 426)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#c2a3ff"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#c2a3ff"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#c2a3ff"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">12</text>
+</g>
+<rect x="875.8" y="501" width="70" height="5" rx="2" fill="#c2a3ff"/>
+<g transform="translate(949.5999999999999 426)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffbf68"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#ffbf68"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#ffbf68"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">13</text>
+</g>
+<rect x="949.5999999999999" y="501" width="70" height="5" rx="2" fill="#ffbf68"/>
+<g transform="translate(1023.4 426)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#62e4be"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#62e4be"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#62e4be"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">14</text>
+</g>
+<rect x="1023.4" y="501" width="70" height="5" rx="2" fill="#62e4be"/>
+<g transform="translate(1097.2 426)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#ff8c9c"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#ff8c9c"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#ff8c9c"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">15</text>
+</g>
+<rect x="1097.2" y="501" width="70" height="5" rx="2" fill="#ff8c9c"/>
+<g transform="translate(1171.0 426)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#65c2ff"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#65c2ff"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#65c2ff"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">16</text>
+</g>
+<rect x="1171.0" y="501" width="70" height="5" rx="2" fill="#65c2ff"/>
+<g transform="translate(1244.8 426)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#c2a3ff"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#c2a3ff"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#c2a3ff"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">17</text>
+</g>
+<rect x="1244.8" y="501" width="70" height="5" rx="2" fill="#c2a3ff"/>
+<g transform="translate(1318.6 426)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffbf68"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#ffbf68"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#ffbf68"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">18</text>
+</g>
+<rect x="1318.6" y="501" width="70" height="5" rx="2" fill="#ffbf68"/>
+<g transform="translate(1392.3999999999999 426)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#62e4be"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#62e4be"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#62e4be"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">19</text>
+</g>
+<rect x="1392.3999999999999" y="501" width="70" height="5" rx="2" fill="#62e4be"/>
+<g transform="translate(1466.2 426)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#ff8c9c"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#ff8c9c"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#ff8c9c"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">20</text>
+</g>
+<rect x="1466.2" y="501" width="70" height="5" rx="2" fill="#ff8c9c"/>
+<rect x="64" y="544" width="1255" height="22" rx="11" fill="#29394e"/>
+<rect x="64" y="544" width="1255.0" height="22" rx="11" fill="#a9bad0"/>
+<text x="1536" y="568" fill="#f6f8fc" font-family="Arial, sans-serif" font-size="39" font-weight="700" text-anchor="end" letter-spacing="0">22.34 s</text>
+<text x="64" y="659" fill="#64edc0" font-family="Arial, sans-serif" font-size="36" font-weight="700" text-anchor="start" letter-spacing="0">GPU Pipeline  /  Scheduled order</text>
+<text x="1536" y="659" fill="#64edc0" font-family="Arial, sans-serif" font-size="33" font-weight="700" text-anchor="end" letter-spacing="0">5 model loads</text>
+<text x="64" y="701" fill="#b4c4d7" font-family="Arial, sans-serif" font-size="26" font-weight="400" text-anchor="start" letter-spacing="0">The scheduler runs independent jobs back to back while their model stays in memory.</text>
+<g transform="translate(64.0 731)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#65c2ff"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#65c2ff"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#65c2ff"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">6</text>
+</g>
+<rect x="64.0" y="806" width="291.4" height="5" rx="2" fill="#65c2ff"/>
+<g transform="translate(137.8 731)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#65c2ff"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#65c2ff"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#65c2ff"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">16</text>
+</g>
+<g transform="translate(211.6 731)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#65c2ff"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#65c2ff"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#65c2ff"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">11</text>
+</g>
+<g transform="translate(285.4 731)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#65c2ff"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#65c2ff"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#65c2ff"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">1</text>
+</g>
+<g transform="translate(359.2 731)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#c2a3ff"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#c2a3ff"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#c2a3ff"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">7</text>
+</g>
+<rect x="359.2" y="806" width="291.4" height="5" rx="2" fill="#c2a3ff"/>
+<g transform="translate(433.0 731)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#c2a3ff"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#c2a3ff"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#c2a3ff"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">17</text>
+</g>
+<g transform="translate(506.79999999999995 731)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#c2a3ff"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#c2a3ff"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#c2a3ff"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">12</text>
+</g>
+<g transform="translate(580.6 731)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#c2a3ff"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#c2a3ff"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#c2a3ff"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">2</text>
+</g>
+<g transform="translate(654.4 731)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffbf68"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#ffbf68"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#ffbf68"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">8</text>
+</g>
+<rect x="654.4" y="806" width="291.4" height="5" rx="2" fill="#ffbf68"/>
+<g transform="translate(728.1999999999999 731)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffbf68"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#ffbf68"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#ffbf68"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">18</text>
+</g>
+<g transform="translate(802.0 731)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffbf68"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#ffbf68"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#ffbf68"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">13</text>
+</g>
+<g transform="translate(875.8 731)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffbf68"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#ffbf68"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#ffbf68"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">3</text>
+</g>
+<g transform="translate(949.5999999999999 731)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#62e4be"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#62e4be"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#62e4be"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">9</text>
+</g>
+<rect x="949.5999999999999" y="806" width="291.4" height="5" rx="2" fill="#62e4be"/>
+<g transform="translate(1023.4 731)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#62e4be"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#62e4be"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#62e4be"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">14</text>
+</g>
+<g transform="translate(1097.2 731)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#62e4be"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#62e4be"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#62e4be"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">19</text>
+</g>
+<g transform="translate(1171.0 731)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#62e4be"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#62e4be"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#62e4be"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">4</text>
+</g>
+<g transform="translate(1244.8 731)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#ff8c9c"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#ff8c9c"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#ff8c9c"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">5</text>
+</g>
+<rect x="1244.8" y="806" width="291.4" height="5" rx="2" fill="#ff8c9c"/>
+<g transform="translate(1318.6 731)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#ff8c9c"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#ff8c9c"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#ff8c9c"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">10</text>
+</g>
+<g transform="translate(1392.3999999999999 731)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#ff8c9c"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#ff8c9c"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#ff8c9c"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">15</text>
+</g>
+<g transform="translate(1466.2 731)">
+<polygon points="0,11 15,0 70,0 55,11" fill="#ff8c9c"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#ff8c9c"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#ff8c9c"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">20</text>
+</g>
+<rect x="64" y="849" width="1255" height="22" rx="11" fill="#29394e"/>
+<rect x="64" y="849" width="530.3727298284317" height="22" rx="11" fill="#64edc0"/>
+<text x="1536" y="873" fill="#64edc0" font-family="Arial, sans-serif" font-size="39" font-weight="700" text-anchor="end" letter-spacing="0">9.44 s</text>
+<text x="956.6863649142159" y="839" fill="#64edc0" font-family="Arial, sans-serif" font-size="23" font-weight="700" text-anchor="middle" letter-spacing="0">12.90 seconds saved</text>
+<rect x="64" y="910" width="1472" height="2" rx="0" fill="#2a3a50"/>
+<text x="64" y="975" fill="#64edc0" font-family="Arial, sans-serif" font-size="43" font-weight="700" text-anchor="start" letter-spacing="0">2.37× throughput</text>
+<text x="530" y="956" fill="#f6f8fc" font-family="Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" letter-spacing="0">The scheduler looks ahead up to 16 jobs and weighs model changes,</text>
+<text x="530" y="994" fill="#f6f8fc" font-family="Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" letter-spacing="0">priority and waiting time. Bars show elapsed time for this single trial.</text>
+</svg>

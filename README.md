@@ -56,6 +56,12 @@ Five synthetic workloads each placed **20 independent jobs from five models** in
 
 Each time is the mean of two 20-job batches with the policy order reversed in round two. The archive control already grouped jobs by model and showed no benefit. Two unusually slow Core ML loads affected the product catalog FIFO result. Excluding that workload entirely gives **1.75× throughput**. These are scheduling results on a shared Mac with real inference and small synthetic inputs.
 
+### How reordering saves time
+
+In sports highlights round 2, jobs 6, 16, 11 and 1 all needed the embedding model. Running them consecutively let GPU Pipeline load it once for all four. The same pattern repeated for each of the other four models.
+
+![Twenty numbered jobs in arrival order took 22.34 seconds. Grouping the same jobs by model reduced loads from 20 to 5 and time to 9.44 seconds.](docs/benchmarks/queue-speedup.png)
+
 [Detailed results, priority latency and reproduction steps](https://github.com/allengeer/gpupipeline/wiki/Mixed-Queue-Experiment) · [400 job timings](docs/benchmarks/mixed-queue.csv) · [Benchmark script](benchmarks/benchmark_mixed_queue.py)
 
 ## Start the service
