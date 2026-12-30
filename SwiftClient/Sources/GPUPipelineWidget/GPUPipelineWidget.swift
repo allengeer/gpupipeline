@@ -150,17 +150,27 @@ private struct GPUPipelineWidgetView: View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: 3), count: gridColumns)
         return LazyVGrid(columns: columns, spacing: 3) {
             ForEach(blocks) { block in
-                RoundedRectangle(cornerRadius: 3)
-                    .fill(block.model.map(color(for:))?.opacity(block.loading ? 0.55 : 0.88) ?? Color.green.opacity(0.17))
-                    .overlay(RoundedRectangle(cornerRadius: 3).stroke(block.model.map(color(for:))?.opacity(0.8) ?? Color.green.opacity(0.3), lineWidth: 0.7))
-                    .shadow(color: block.active ? color(for: block.model ?? "").opacity(0.8) : .clear, radius: block.active ? 6 : 0)
-                    .phaseAnimator([false, true]) { content, phase in
-                        content.opacity(block.loading && phase ? 0.38 : 1)
-                    } animation: { _ in .easeInOut(duration: 0.6) }
-                    .frame(height: blockHeight)
-                    .accessibilityLabel(block.model.map { "\($0), \(block.loading ? "loading" : (block.active ? "inferencing" : "loaded"))" } ?? "Free GPU memory")
+                memoryCell(block)
             }
         }
+    }
+
+    private func memoryCell(_ block: MemoryBlock) -> some View {
+        let tint: Color = block.model.map { color(for: $0) } ?? .green
+        let opacity: Double = block.model == nil ? 0.17 : (block.loading ? 0.55 : 0.88)
+        let border: Color = tint.opacity(block.model == nil ? 0.3 : 0.8)
+        let glow: Color = block.active ? tint.opacity(0.8) : .clear
+        let state = block.loading ? "loading" : (block.active ? "inferencing" : "loaded")
+        let label = block.model.map { $0 + ", " + state } ?? "Free GPU memory"
+        let shape = RoundedRectangle(cornerRadius: 3)
+        return shape.fill(tint.opacity(opacity))
+            .overlay(shape.stroke(border, lineWidth: 0.7))
+            .shadow(color: glow, radius: block.active ? 6 : 0)
+            .phaseAnimator([false, true]) { content, phase in
+                content.opacity(block.loading && phase ? 0.38 : 1)
+            } animation: { _ in .easeInOut(duration: 0.6) }
+            .frame(height: blockHeight)
+            .accessibilityLabel(Text(label))
     }
 
     private var footer: some View {
