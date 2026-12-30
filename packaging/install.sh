@@ -109,6 +109,18 @@ else
     echo "Quit GPU Pipeline and retry installation." >&2
     exit 1
   fi
+  # macOS may retain the 0.3.1 host in a localized folder. Its widget
+  # incorrectly advertises version 1.0 and can outrank the installed build.
+  legacy="/Applications/GPUPipelineDesktop.localized/GPUPipelineDesktop.app"
+  widget="Contents/PlugIns/GPUPipelineWidget.appex"
+  if [[ "$APP" == /Applications/GPUPipelineDesktop.app && -d "$legacy/$widget" ]] &&
+     [[ "$(plutil -extract CFBundleIdentifier raw "$legacy/$widget/Contents/Info.plist")" == codes.lonestar.gpupipeline.widget ]] &&
+     [[ "$(plutil -extract CFBundleShortVersionString raw "$legacy/Contents/Info.plist")" == 0.3.1 ]]; then
+    /usr/bin/pluginkit -r "$legacy/$widget" || true
+    /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$legacy" || true
+    /usr/bin/pluginkit -a "$APP/$widget" || true
+    /usr/bin/pkill -TERM -u "$UID_VALUE" -f '^/Applications/GPUPipelineDesktop[.]localized/GPUPipelineDesktop[.]app/Contents/PlugIns/GPUPipelineWidget[.]appex/Contents/MacOS/GPUPipelineWidget( |$)' || true
+  fi
   for LABEL in com.gpupipeline.service com.gpupipeline.widget-bridge com.gpupipeline.desktop-login; do
     PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
     launchctl enable "gui/$UID_VALUE/$LABEL"
