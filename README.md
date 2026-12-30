@@ -22,6 +22,19 @@ brew install --cask allengeer/brews/gpu-pipeline
 
 Skip the trust command if your Homebrew version doesn’t support it. If you already installed GPU Pipeline outside Homebrew, keep using the original installer. For a previous tap, see the [migration guide](https://github.com/allengeer/brews#moving-from-separate-taps).
 
+### Manage the Homebrew installation
+
+Quit clients and finish active jobs before upgrading. Check whether LLM Studio or another client still needs the service before removing it.
+
+To upgrade, run
+
+```sh
+brew update
+brew upgrade --cask allengeer/brews/gpu-pipeline
+```
+
+To uninstall, run `brew uninstall --cask allengeer/brews/gpu-pipeline`. Keep the [shared tap](https://github.com/allengeer/brews) if you use its other casks. [View the cask definition](https://github.com/allengeer/brews/blob/main/Casks/gpu-pipeline.rb).
+
 ## Current implementation
 
 GPU Pipeline runs as a per-user service. Clients connect over a permission-restricted Unix domain socket. The service manages model processes and runs one inference request at a time.
