@@ -1,5 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1610" height="322" viewBox="0 0 1610 322"><title>GPU Pipeline groups jobs by model to avoid reloads</title>
-<g transform="translate(0 0) scale(.20)">
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="360" viewBox="0 0 1460 360"><title>GPU Butler groups similar jobs so they finish sooner</title>
+<g transform="translate(0 53) scale(.49)">
   <defs>
     <linearGradient id="body" x2="0.35" y2="1">
       <stop stop-color="#344E76"/><stop offset=".53" stop-color="#142743"/><stop offset="1" stop-color="#071125"/>
@@ -63,9 +63,9 @@
   <rect x="180" y="304" width="40" height="40" rx="13" fill="url(#silk)" stroke="#083451" stroke-width="5"/>
 </g>
 </g></g>
-<text x="117" y="68" fill="#162c46" font-family="Arial, sans-serif" font-size="51" font-weight="700" text-anchor="start" letter-spacing="0">Same 20 jobs. 15 fewer model loads.</text>
-<text x="14" y="164" fill="#162c46" font-family="Arial, sans-serif" font-size="32" font-weight="700" text-anchor="start" letter-spacing="0">In order</text>
-<g transform="translate(235.0 126) scale(.75)">
+<text x="295" y="63" fill="#162c46" font-family="Arial, sans-serif" font-size="58" font-weight="700" text-anchor="start" letter-spacing="0">Same jobs. Less waiting.</text>
+<text x="295" y="159" fill="#162c46" font-family="Arial, sans-serif" font-size="36" font-weight="700" text-anchor="start" letter-spacing="0">In order</text>
+<g transform="translate(548 106) scale(1.12)">
 <g transform="translate(0 0)">
 <polygon points="0,11 15,0 70,0 55,11" fill="#65c2ff"/>
 <polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
@@ -75,231 +75,78 @@
 <text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">1</text>
 </g>
 </g>
-<g transform="translate(294.7368421052632 126) scale(.75)">
+<g transform="translate(649 126)" stroke="#162c46" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M0 0H26M0 31H26M3 1Q3 10 13 15.5Q23 10 23 1M3 30Q3 21 13 15.5Q23 21 23 30" fill="none"/><path d="M7 27L13 20L19 27Z" stroke="none" fill="#eca32b"/></g>
+<g transform="translate(697 106) scale(1.12)">
 <g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#c2a3ff"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffbf68"/>
 <polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#c2a3ff"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#ffbf68"/>
 <polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#c2a3ff"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#ffbf68"/>
 <text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">2</text>
 </g>
 </g>
-<g transform="translate(354.4736842105263 126) scale(.75)">
+<g transform="translate(798 126)" stroke="#162c46" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M0 0H26M0 31H26M3 1Q3 10 13 15.5Q23 10 23 1M3 30Q3 21 13 15.5Q23 21 23 30" fill="none"/><path d="M7 27L13 20L19 27Z" stroke="none" fill="#eca32b"/></g>
+<g transform="translate(846 106) scale(1.12)">
 <g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffbf68"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#65c2ff"/>
 <polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#ffbf68"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#65c2ff"/>
 <polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#ffbf68"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#65c2ff"/>
 <text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">3</text>
 </g>
 </g>
-<g transform="translate(414.2105263157895 126) scale(.75)">
+<g transform="translate(947 126)" stroke="#162c46" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M0 0H26M0 31H26M3 1Q3 10 13 15.5Q23 10 23 1M3 30Q3 21 13 15.5Q23 21 23 30" fill="none"/><path d="M7 27L13 20L19 27Z" stroke="none" fill="#eca32b"/></g>
+<g transform="translate(995 106) scale(1.12)">
 <g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#62e4be"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffbf68"/>
 <polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#62e4be"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#ffbf68"/>
 <polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#62e4be"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#ffbf68"/>
 <text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">4</text>
 </g>
 </g>
-<g transform="translate(473.94736842105266 126) scale(.75)">
+<g transform="translate(1096 126)" stroke="#162c46" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M0 0H26M0 31H26M3 1Q3 10 13 15.5Q23 10 23 1M3 30Q3 21 13 15.5Q23 21 23 30" fill="none"/><path d="M7 27L13 20L19 27Z" stroke="none" fill="#eca32b"/></g>
+<g transform="translate(1144 106) scale(1.12)">
 <g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#ff8c9c"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#65c2ff"/>
 <polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#ff8c9c"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#65c2ff"/>
 <polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#ff8c9c"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#65c2ff"/>
 <text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">5</text>
 </g>
 </g>
-<g transform="translate(533.6842105263158 126) scale(.75)">
+<g transform="translate(1245 126)" stroke="#162c46" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M0 0H26M0 31H26M3 1Q3 10 13 15.5Q23 10 23 1M3 30Q3 21 13 15.5Q23 21 23 30" fill="none"/><path d="M7 27L13 20L19 27Z" stroke="none" fill="#eca32b"/></g>
+<g transform="translate(1293 106) scale(1.12)">
 <g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#65c2ff"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffbf68"/>
 <polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#65c2ff"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#ffbf68"/>
 <polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#65c2ff"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#ffbf68"/>
 <text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">6</text>
 </g>
 </g>
-<g transform="translate(593.421052631579 126) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#c2a3ff"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#c2a3ff"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#c2a3ff"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">7</text>
+<rect x="548" y="188" width="824" height="6" rx="3" fill="#8899ad"/>
+<g transform="translate(1393 111)"><path d="M0 75V0" stroke="#162c46" stroke-width="6" stroke-linecap="round"/>
+<rect x="3" y="2" width="12" height="12" rx="0" fill="#162c46"/>
+<rect x="15" y="2" width="12" height="12" rx="0" fill="#fff"/>
+<rect x="27" y="2" width="12" height="12" rx="0" fill="#162c46"/>
+<rect x="39" y="2" width="12" height="12" rx="0" fill="#fff"/>
+<rect x="3" y="14" width="12" height="12" rx="0" fill="#fff"/>
+<rect x="15" y="14" width="12" height="12" rx="0" fill="#162c46"/>
+<rect x="27" y="14" width="12" height="12" rx="0" fill="#fff"/>
+<rect x="39" y="14" width="12" height="12" rx="0" fill="#162c46"/>
+<rect x="3" y="26" width="12" height="12" rx="0" fill="#162c46"/>
+<rect x="15" y="26" width="12" height="12" rx="0" fill="#fff"/>
+<rect x="27" y="26" width="12" height="12" rx="0" fill="#162c46"/>
+<rect x="39" y="26" width="12" height="12" rx="0" fill="#fff"/>
 </g>
-</g>
-<g transform="translate(653.1578947368421 126) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffbf68"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#ffbf68"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#ffbf68"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">8</text>
-</g>
-</g>
-<g transform="translate(712.8947368421053 126) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#62e4be"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#62e4be"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#62e4be"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">9</text>
-</g>
-</g>
-<g transform="translate(772.6315789473684 126) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#ff8c9c"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#ff8c9c"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#ff8c9c"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">10</text>
-</g>
-</g>
-<g transform="translate(832.3684210526316 126) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#65c2ff"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#65c2ff"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#65c2ff"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">11</text>
-</g>
-</g>
-<g transform="translate(892.1052631578947 126) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#c2a3ff"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#c2a3ff"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#c2a3ff"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">12</text>
-</g>
-</g>
-<g transform="translate(951.8421052631579 126) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffbf68"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#ffbf68"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#ffbf68"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">13</text>
-</g>
-</g>
-<g transform="translate(1011.578947368421 126) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#62e4be"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#62e4be"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#62e4be"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">14</text>
-</g>
-</g>
-<g transform="translate(1071.3157894736842 126) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#ff8c9c"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#ff8c9c"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#ff8c9c"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">15</text>
-</g>
-</g>
-<g transform="translate(1131.0526315789473 126) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#65c2ff"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#65c2ff"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#65c2ff"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">16</text>
-</g>
-</g>
-<g transform="translate(1190.7894736842106 126) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#c2a3ff"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#c2a3ff"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#c2a3ff"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">17</text>
-</g>
-</g>
-<g transform="translate(1250.5263157894738 126) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffbf68"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#ffbf68"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#ffbf68"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">18</text>
-</g>
-</g>
-<g transform="translate(1310.2631578947369 126) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#62e4be"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#62e4be"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#62e4be"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">19</text>
-</g>
-</g>
-<g transform="translate(1370.0 126) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#ff8c9c"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#ff8c9c"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#ff8c9c"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">20</text>
-</g>
-</g>
-<text x="1600" y="165" fill="#162c46" font-family="Arial, sans-serif" font-size="37" font-weight="700" text-anchor="end" letter-spacing="0">22.34 s</text>
-<rect x="235" y="187" width="1188" height="7" rx="3" fill="#8095a835"/>
-<rect x="235" y="187" width="1188.0" height="7" rx="3" fill="#8899ad"/>
-<text x="14" y="266" fill="#007865" font-family="Arial, sans-serif" font-size="32" font-weight="700" text-anchor="start" letter-spacing="0">GPU Pipeline</text>
-<g transform="translate(235 228) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#65c2ff"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#65c2ff"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#65c2ff"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">6</text>
-</g>
-</g>
-<g transform="translate(292 228) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#65c2ff"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#65c2ff"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#65c2ff"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">16</text>
-</g>
-</g>
-<g transform="translate(349 228) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#65c2ff"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#65c2ff"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#65c2ff"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">11</text>
-</g>
-</g>
-<g transform="translate(406 228) scale(.75)">
+<text x="295" y="293" fill="#007865" font-family="Arial, sans-serif" font-size="36" font-weight="700" text-anchor="start" letter-spacing="0">With Butler</text>
+<g transform="translate(548 240) scale(1.12)">
 <g transform="translate(0 0)">
 <polygon points="0,11 15,0 70,0 55,11" fill="#65c2ff"/>
 <polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
@@ -309,167 +156,71 @@
 <text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">1</text>
 </g>
 </g>
-<g transform="translate(476 228) scale(.75)">
+<g transform="translate(634 240) scale(1.12)">
 <g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#c2a3ff"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#65c2ff"/>
 <polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#c2a3ff"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#65c2ff"/>
 <polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#c2a3ff"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">7</text>
-</g>
-</g>
-<g transform="translate(533 228) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#c2a3ff"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#c2a3ff"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#c2a3ff"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">17</text>
-</g>
-</g>
-<g transform="translate(590 228) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#c2a3ff"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#c2a3ff"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#c2a3ff"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">12</text>
-</g>
-</g>
-<g transform="translate(647 228) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#c2a3ff"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#c2a3ff"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#c2a3ff"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">2</text>
-</g>
-</g>
-<g transform="translate(717 228) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffbf68"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#ffbf68"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#ffbf68"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">8</text>
-</g>
-</g>
-<g transform="translate(774 228) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffbf68"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#ffbf68"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#ffbf68"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">18</text>
-</g>
-</g>
-<g transform="translate(831 228) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffbf68"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#ffbf68"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#ffbf68"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">13</text>
-</g>
-</g>
-<g transform="translate(888 228) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffbf68"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#ffbf68"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#ffbf68"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#65c2ff"/>
 <text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">3</text>
 </g>
 </g>
-<g transform="translate(958 228) scale(.75)">
+<g transform="translate(720 240) scale(1.12)">
 <g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#62e4be"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#65c2ff"/>
 <polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#62e4be"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#65c2ff"/>
 <polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#62e4be"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">9</text>
-</g>
-</g>
-<g transform="translate(1015 228) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#62e4be"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#62e4be"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#62e4be"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">14</text>
-</g>
-</g>
-<g transform="translate(1072 228) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#62e4be"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#62e4be"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#62e4be"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">19</text>
-</g>
-</g>
-<g transform="translate(1129 228) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#62e4be"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#62e4be"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#62e4be"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">4</text>
-</g>
-</g>
-<g transform="translate(1199 228) scale(.75)">
-<g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#ff8c9c"/>
-<polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#ff8c9c"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#ff8c9c"/>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#65c2ff"/>
 <text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">5</text>
 </g>
 </g>
-<g transform="translate(1256 228) scale(.75)">
+<g transform="translate(821 260)" stroke="#162c46" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M0 0H26M0 31H26M3 1Q3 10 13 15.5Q23 10 23 1M3 30Q3 21 13 15.5Q23 21 23 30" fill="none"/><path d="M7 27L13 20L19 27Z" stroke="none" fill="#eca32b"/></g>
+<g transform="translate(869 240) scale(1.12)">
 <g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#ff8c9c"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffbf68"/>
 <polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#ff8c9c"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#ffbf68"/>
 <polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#ff8c9c"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">10</text>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#ffbf68"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">2</text>
 </g>
 </g>
-<g transform="translate(1313 228) scale(.75)">
+<g transform="translate(955 240) scale(1.12)">
 <g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#ff8c9c"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffbf68"/>
 <polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#ff8c9c"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#ffbf68"/>
 <polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#ff8c9c"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">15</text>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#ffbf68"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">4</text>
 </g>
 </g>
-<g transform="translate(1370 228) scale(.75)">
+<g transform="translate(1041 240) scale(1.12)">
 <g transform="translate(0 0)">
-<polygon points="0,11 15,0 70,0 55,11" fill="#ff8c9c"/>
+<polygon points="0,11 15,0 70,0 55,11" fill="#ffbf68"/>
 <polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
-<polygon points="55,11 70,0 70,53 55,64" fill="#ff8c9c"/>
+<polygon points="55,11 70,0 70,53 55,64" fill="#ffbf68"/>
 <polygon points="55,11 70,0 70,53 55,64" fill="#00000048"/>
-<rect x="0" y="11" width="55" height="53" rx="0" fill="#ff8c9c"/>
-<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">20</text>
+<rect x="0" y="11" width="55" height="53" rx="0" fill="#ffbf68"/>
+<text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="35" font-weight="700" text-anchor="middle" letter-spacing="0">6</text>
 </g>
 </g>
-<text x="1600" y="267" fill="#007865" font-family="Arial, sans-serif" font-size="37" font-weight="700" text-anchor="end" letter-spacing="0">9.44 s</text>
-<rect x="235" y="289" width="1188" height="7" rx="3" fill="#8095a835"/>
-<rect x="235" y="289" width="502.05801038739185" height="7" rx="3" fill="#007865"/>
+<rect x="548" y="322" width="572" height="6" rx="3" fill="#007865"/>
+<g transform="translate(1141 245)"><path d="M0 75V0" stroke="#162c46" stroke-width="6" stroke-linecap="round"/>
+<rect x="3" y="2" width="12" height="12" rx="0" fill="#162c46"/>
+<rect x="15" y="2" width="12" height="12" rx="0" fill="#fff"/>
+<rect x="27" y="2" width="12" height="12" rx="0" fill="#162c46"/>
+<rect x="39" y="2" width="12" height="12" rx="0" fill="#fff"/>
+<rect x="3" y="14" width="12" height="12" rx="0" fill="#fff"/>
+<rect x="15" y="14" width="12" height="12" rx="0" fill="#162c46"/>
+<rect x="27" y="14" width="12" height="12" rx="0" fill="#fff"/>
+<rect x="39" y="14" width="12" height="12" rx="0" fill="#162c46"/>
+<rect x="3" y="26" width="12" height="12" rx="0" fill="#162c46"/>
+<rect x="15" y="26" width="12" height="12" rx="0" fill="#fff"/>
+<rect x="27" y="26" width="12" height="12" rx="0" fill="#162c46"/>
+<rect x="39" y="26" width="12" height="12" rx="0" fill="#fff"/>
+</g>
+<text x="1229" y="294" fill="#007865" font-family="Arial, sans-serif" font-size="34" font-weight="700" text-anchor="start" letter-spacing="0">Done sooner!</text>
 </svg>
