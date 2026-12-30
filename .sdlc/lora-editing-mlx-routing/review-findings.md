@@ -31,3 +31,11 @@ Standard sdlc-reviewer review of the full origin/main...cc75308 diff under REVIE
 ## Recurring
 
 No repeated finding class identified across the prior release changes.
+
+## Stage 4 rerun · 17f74a7
+
+After correcting the three review findings and the hosted cancellation failure, Python 3.12 with Swift integration reported “Ran 92 tests in 8.206s” and “OK”. The three client fixtures, update checks, Swift release build, desktop and widget builds, CI benchmarks, clean development install and isolated v0.4.0 upgrade exited 0. Live 9B blending with two references verified 224/224 tensors for each of two adapters, at 0.4 and 0.7. No protected review configuration changed. Verification is green for local implementation checks. Release-candidate signing and notarization remain gated on review, merge and CI.
+
+## Stage 5 · round 2 · 17f74a788fc50d4cfa60d56577e289f625520446
+
+Standard sdlc-reviewer, cc75308..17f74a7 only. Bugs and Security found no new issues. Compliance found no additional applicable requirement. A fresh verifier confirmed all three prior resolutions. Zero new findings, zero suppressed, zero rejected. No additional recurring classes.
