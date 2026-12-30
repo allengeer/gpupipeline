@@ -239,3 +239,51 @@ let result = try await job.result()
 Save the request ID to reconnect until service restart. A Stop button can call `await client.cancel(job.request_id)` or `try await client.cancel(requestID: job.requestID)`. Wait for the confirmed result. Stopping an active worker can require reloading the model. Repeated cancellation returns the terminal result. Generated files remain on disk.
 
 When macOS reports critical RAM pressure, the scheduler pauses cold loads until a safe reading arrives. Missing readings cannot lift the pause. Set the top-level catalog field `pressure_timeout_seconds` to a positive number (default 60). Offer a retry on `memory_pressure_timeout` with `retryable` set to true. Use `loads_paused` for the pause indicator and `metrics_timestamp` for freshness. GPU utilization and estimated model bytes are separate readings.
+
+## Klein image recipes
+
+Use an image-generation alias with a Klein 4B, Klein 9B or Klein Base 9B GGUF checkpoint, matching text encoder and VAE. The editor needs a compatible Metal build of sd-cli beside sd-server. Weights are local and separate. Check the **Monitor and Image Editor** menu, then open **Image Editor**.
+
+### Scan and confirm
+
+Use **Scan folders** for an offline preview. Scans skip symlinks and read safetensors headers. Content hashes identify copies and moved adapters. A missing file remains visible. A generic 9B label alone cannot establish base versus distilled compatibility. Check the training checkpoint before confirming the family. Expand a library item, edit its label, category, trigger and default strength, click **Apply changes to preview**, then **Confirm**. Confirming writes a private loras.json alongside config.json and backs up the previous adapter catalog.
+
+The Unix socket operation `loras` accepts optional `roots` and returns `revision`, `adapters`, `models` and `warnings`. To save, repeat the same roots with the preview revision and a list of changes keyed by ID. The service resolves all paths itself. Review a refreshed preview if the revision changes. The status bridge cannot save changes.
+
+```python
+preview = await client.loras(["/path/to/adapters"])
+for entry in preview["adapters"]:
+    print(entry["id"], entry["name"], entry["category"], entry["hint"])
+# After checking the training checkpoint, substitute the reviewed ID.
+await client.loras(["/path/to/adapters"], revision=preview["revision"],
+                   changes=[{"id": reviewed_id, "family": "klein-9b", "category": "Pencil & sketch"}])
+```
+
+### Combine or sequence
+
+Each stage blends the enabled layers together. Stage one accepts ordered source images. Later stages edit the preceding output. Reorder the stages to change the sequence. The editor uses the explicit layer list, so use **Add preset** to include an alias's configured adapter. API requests that omit `loras` retain the single-adapter preset. An empty array explicitly bypasses all adapters.
+
+```python
+steps = [
+    {"name": "compose", "model": alias, "context": {
+        "image_paths": [subject_path, background_path],
+        "prompt": "Place the bicycle from image 1 in the alley from image 2.",
+        "loras": [{"id": ink_id, "strength": 0.65, "use_trigger": True},
+                  {"id": wash_id, "strength": 0.3}],
+        "width": 768, "height": 512, "seed": 42, "steps": 4, "guidance": 1}},
+    {"name": "finish", "model": alias, "inputs": {"image_paths": ["compose.output.path"]},
+     "context": {"prompt": "Keep the layout and soften the shadows.",
+                 "width": 768, "height": 512, "loras": [{"id": wash_id, "strength": 0.2}]}}
+]
+job = await client.submit_chain(steps)
+result = await job.result()
+print(result["status"], result["steps"])
+```
+
+In Swift, use `try await client.loras(roots: folders)`, then `client.loras(roots: folders, changes: changes, revision: preview.revision)` after review. Pass the same step dictionaries to `try await client.submitChain(steps: steps)`. Read `result.outputPayload?.objectValue?["path"]?.stringValue` and inspect `result.steps` for failures.
+
+Strength defaults to the catalog value. Use 0 to bypass or set `enabled` to false. The editor permits up to 2, or down to −2 after explicitly confirming negative strength support for that adapter. Use only ranges documented by its author. Optional `use_trigger` adds the catalog trigger text. Seed accepts 0–2147483647, steps 1–100 and guidance 0–30. Images must be 256–1024 pixels per output side in increments of 16. Input files total at most 128 MiB per stage. Output includes the checkpoint, applied adapter list and effective context in `recipe`. Saved editor recipes contain local paths, prompts and settings. Keep them private and retain the original files.
+
+The service checks parsed multipliers and full tensor counts. An incompatible CLI or partial application fails the edit. Each CLI invocation ends before the next job starts. For an opt-in integration check, run a fixed seed with one known-compatible 9B adapter at two strengths, then bypass it. Compare the application records, outputs and source hashes. Repeat with two references, two adapters and reversed stages. Follow with a plain edit and check for residual styles.
+
+MLX chat requires exactly one matching resolved startup path in the server model list. If it is absent or repeated, check the configured directory and MLX server version. GPU Pipeline rejects the request before sending its prompt.

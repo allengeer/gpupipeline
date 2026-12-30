@@ -18,7 +18,7 @@ def constraints(model) -> dict[str, Any]:
                               "embedding", "rerank", "ltx-encoder"}
     required = task in {"image-generation", "controlled-generation"}
     minimum, maximum = 0, 0
-    if task == "image-generation" and runtime in {"stable-diffusion.cpp", "mflux"}:
+    if task == "image-generation" and runtime in {"stable-diffusion.cpp", "mflux", "sd-cli"}:
         maximum = None
     elif task in {"vision", "video"}:
         minimum = 1
@@ -63,6 +63,10 @@ def resolve_inputs(model, context: Any, pending: dict | None = None) -> Any:
             raise ValueError(f"{task} requires image input")
         else:
             return context
+    if "loras" in context:
+        from .loras import supported
+        if not supported(model):
+            raise ValueError("LoRAs require a supported Klein checkpoint")
     result = context.copy()
     pending = pending or {}
     prompt = result.get("prompt", result.get("text"))

@@ -20,3 +20,8 @@ Back up the catalog privately before changes. Preserve legacy aliases, plain edi
 
 ## Proof
 Use weight-free fixtures for first, second, absent, duplicate, empty and switched MLX targets and inspect outgoing payloads. Test malformed scans, duplicates, moves, overrides, incompatible checkpoints, both clients, partial loads, stage handoff, cancellation and clean subsequent jobs. Run Python tests, Swift release and desktop builds. Upgrade v0.4.0 on a test Mac and test clean installation, signature, stapling, service, widget and menu launch. Check category search, triggers, compatibility warnings, preview, reorder, reset and replay with identical settings and unchanged source hashes. Exercise live MLX and real 9B single edits, multi-reference blends, changed strengths, bypass and reversed stages. Block release without per-adapter strength and application evidence, passing CI and verified upgrade.
+
+## Implementation notes
+Concurrent release-client-regression edits appeared in the original checkout. Work continued in a separate worktree on feature/issues-22-23 based on the accepted design and plan, excluding those unrelated changes. No planned source file or scope changes. The adapter catalog lives beside config.json in loras.json so scanning and categorization do not rewrite existing model definitions.
+
+Build checks completed with SwiftPM release, local ad-hoc Xcode desktop and widget compilation, Python compileall and shell syntax checks. Formal tests, real MLX and 9B inference, UI interaction, signing, notarization and upgrade proof remain pending.

@@ -1,5 +1,8 @@
 """One-shot Metal jobs. Each invocation owns its model and output directory."""
 import os
+import math
+import re
+import tempfile
 import subprocess
 import uuid
 from pathlib import Path
@@ -11,7 +14,7 @@ MAPS = ("basecolor", "roughness", "ao", "height", "normal")
 def executable():
     binary = Path(os.environ.get("SD_SERVER", HOME / "runtimes/stable-diffusion.cpp/sd-server")).with_name("sd-cli")
     if not os.access(binary, os.X_OK):
-        raise FileNotFoundError(binary)
+        raise FileNotFoundError(f"Install a compatible Metal sd-cli next to sd-server at {binary}")
     return str(binary)
 
 
@@ -19,11 +22,11 @@ def _execute(cmd, *, cwd):
     return subprocess.run(cmd, cwd=cwd, capture_output=True, timeout=1800, stdin=subprocess.DEVNULL)
 
 
-def run(cfg, context, *, runner=_execute):
+def run(cfg, context, *, runner=_execute, catalog=None):
     if not isinstance(context, dict):
         raise ValueError("Expected an image job object")
     if cfg.task == "image-generation":
-        return styled(cfg, context, runner=runner)
+        return styled(cfg, context, runner=runner, catalog=catalog)
     source = context.get("image")
     if isinstance(source, dict):
         source = source.get("path")
@@ -80,27 +83,77 @@ def run(cfg, context, *, runner=_execute):
             "width": 512, "height": 512, "control_type": kind}
 
 
-def styled(cfg, context, *, runner=_execute):
+def verify_application(log, expected):
+    """Check both the CLI's parsed multiplier map and full tensor count per file."""
+    if not expected:
+        return
+    section = re.search(r'\bloras: "\{(.*?)\}"', log, re.S)
+    scales = dict(re.findall(r'"([^"]+)":\s*"([^"]+)"', section[1])) if section else {}
+    if set(scales) != set(expected):
+        raise RuntimeError("Could not verify selected LoRAs in runtime settings")
+    for path, adapter in expected.items():
+        counts = re.findall(r"\((\d+) / (\d+)\) LoRA tensors have been applied, lora_file_path = "
+                            + re.escape(path) + r"(?=\s|$)", log)
+        if (not counts or any(a != b or not int(a) for a, b in counts)
+                or not math.isclose(float(scales[path]), adapter["strength"], rel_tol=1e-5)
+                or any(path in line and "incompatible LoRA tensors" in line for line in log.splitlines())):
+            raise RuntimeError(f"LoRA {adapter['id']} was not fully applied at the requested strength")
+
+
+def styled(cfg, context, *, runner=_execute, catalog=None):
+    from .inputs import resolve_inputs
+    from .loras import number
+    if catalog is None:
+        raise ValueError("Missing LoRA catalog")
+    context = resolve_inputs(cfg, context)
+    extra = context.keys() - {"prompt", "text", "width", "height", "image_paths", "loras",
+                              "seed", "steps", "guidance"}
+    if extra:
+        raise ValueError(f"Unsupported edit settings: {sorted(extra)}")
+    adapters = catalog.resolve(cfg, context)
     prompt = context.get("prompt", context.get("text"))
-    if not isinstance(prompt, str) or not prompt.strip() or "<lora:" in prompt.lower():
-        raise ValueError("Supply a plain prompt without LoRA tags")
-    if any(context.get(k) for k in ("images", "image_paths", "image")):
-        raise ValueError("Use flux2-klein-gguf for reference edits")
+    triggers = [a["trigger"] for a in adapters if a["trigger"]]
+    rendered = " ".join([*triggers, prompt])
+    if "<lora:" in rendered.lower():
+        raise ValueError("Use catalog IDs instead of LoRA tags")
+    refs = context.get("image_paths", [])
     w, h = (int(context.get(k, 512)) for k in ("width", "height"))
-    if any(n % 16 or not 256 <= n <= 1024 for n in (w, h)):
-        raise ValueError("Expected multiples of 16 from 256 to 1024")
-    lora = Path(cfg.lora_path or "").expanduser()
-    if not lora.is_file() or lora.name.startswith("comfy_tatami_"):
-        raise ValueError("Expected a compatible Klein LoRA")
+    seed = number(context.get("seed", 42), 0, 2147483647, "seed")
+    steps = number(context.get("steps", 4), 1, 100, "steps")
+    guidance = number(context.get("guidance", 1), 0, 30, "guidance")
+    if type(seed) is not int or type(steps) is not int:
+        raise ValueError("seed and steps must be integers")
+    weights = [cfg.path, cfg.sdcpp_vae_path, cfg.sdcpp_llm_path]
+    if not all(p and Path(p).expanduser().is_file() for p in weights):
+        raise ValueError("Configure Klein diffusion, VAE and text encoder files")
+    model, vae, llm = [str(Path(p).expanduser().resolve()) for p in weights]
     job = HOME / "generated-images" / uuid.uuid4().hex
-    job.mkdir(parents=True)
+    job.mkdir(parents=True, mode=0o700)
     path = job / "result.png"
-    cmd = [executable(), "--diffusion-model", cfg.path, "--vae", cfg.sdcpp_vae_path,
-           "--llm", cfg.sdcpp_llm_path, "--lora-model-dir", str(lora.parent),
-           "--lora-apply-mode", "forward", "-p", f"{prompt} <lora:{lora.stem}:{cfg.lora_scale}>",
-           "--steps", "4", "--cfg-scale", "1", "-W", str(w), "-H", str(h), "-o", str(path)]
-    result = runner(cmd, cwd=job)
-    if result.returncode or not path.is_file() or b"LoRA tensors have been applied" not in result.stdout + result.stderr:
-        raise RuntimeError("Klein LoRA application or image generation failed")
-    return {"type": "image", "path": str(path), "mime_type": "image/png",
-            "width": w, "height": h, "reference_count": 0}
+    with tempfile.TemporaryDirectory(dir=job) as directory:
+        expected = {}
+        for i, adapter in enumerate(adapters):
+            link = Path(directory) / f"adapter{i:03}.safetensors"
+            link.symlink_to(adapter["path"])
+            expected[str(link)] = adapter
+            rendered += f" <lora:{link.stem}:{adapter['strength']}>"
+        cmd = [executable(), "--diffusion-model", model, "--vae", vae, "--llm", llm,
+               "--log-level", "debug", "--lora-model-dir", directory, "--lora-apply-mode", "forward",
+               "-p", rendered, "--steps", str(steps), "--cfg-scale", str(guidance), "--seed", str(seed),
+               "-W", str(w), "-H", str(h), "-o", str(path)]
+        for ref in refs:
+            cmd.extend(["-r", ref])
+        try:
+            result = runner(cmd, cwd=job)
+            if result.returncode or not path.is_file() or not path.stat().st_size:
+                raise RuntimeError(f"Klein image job failed (exit {result.returncode}). Check model and adapter compatibility.")
+            verify_application((result.stdout + result.stderr).decode(errors="replace"), expected)
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
+    applied = [{k: a[k] for k in ("id", "strength", "trigger")} for a in adapters]
+    recipe = dict(prompt=prompt, width=w, height=h, seed=seed, steps=steps, guidance=guidance,
+                  image_paths=refs, loras=[dict(id=a["id"], strength=a["strength"],
+                                               use_trigger=bool(a["trigger"])) for a in adapters])
+    return dict(type="image", path=str(path), mime_type="image/png", width=w, height=h,
+                reference_count=len(refs), model=cfg.name, checkpoint=model, applied=applied, recipe=recipe)

@@ -23,6 +23,15 @@ final class UpdateController: NSObject, NSApplicationDelegate, ObservableObject 
         if urls.contains(where: { $0.absoluteString == "gpupipeline://about" }) { showAbout() }
     }
 
+    func openMonitor() {
+        let url = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/GPUPipelineMonitor.app")
+        NSWorkspace.shared.openApplication(at: url, configuration: .init()) { _, error in
+            if let error {
+                Task { @MainActor in self.message("Could not open GPU Pipeline Monitor", error.localizedDescription) }
+            }
+        }
+    }
+
     func showAbout() {
         if aboutWindow == nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: AboutView(updates: self)))
@@ -136,6 +145,7 @@ struct GPUPipelineDesktopApp: App {
         MenuBarExtra {
             Button("About GPU Pipeline", systemImage: "info.circle") { updates.showAbout() }
             Divider()
+            Button("Monitor and Image Editor…", systemImage: "photo") { updates.openMonitor() }
             Button("Refresh desktop widgets", systemImage: "arrow.clockwise") {
                 WidgetCenter.shared.reloadAllTimelines()
             }

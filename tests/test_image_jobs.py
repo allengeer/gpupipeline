@@ -44,3 +44,12 @@ class ImageJobs(unittest.TestCase):
         with patch('subprocess.run', return_value=SimpleNamespace(returncode=0)):
             with self.assertRaisesRegex(RuntimeError, 'Missing'):
                 image_jobs.run(self.cfg, context)
+
+    def test_require_each_weight_and_scale(self):
+        expected = {"a": {"id": "pencil", "strength": 0.5}}
+        good = 'loras: "{"a": "0.5"}"\n(2 / 2) LoRA tensors have been applied, lora_file_path = a'
+        image_jobs.verify_application(good, expected)
+        for bad in ("", good.replace("2 /", "1 /"), good.replace("0.5", "0.7"),
+                    good.replace("path = a", "path = b")):
+            with self.assertRaises(RuntimeError):
+                image_jobs.verify_application(bad, expected)

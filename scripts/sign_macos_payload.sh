@@ -16,6 +16,9 @@ if [[ -d "$stage/runtimes" ]]; then
     sign_code "$binary"
   done
 fi
+helper="$app/Contents/Helpers/GPUPipelineMonitor.app"
+sign_code "$helper"
+codesign --verify --deep --strict -R='anchor apple generic and certificate leaf[subject.OU] = "Z4XV8FPRJF"' "$helper"
 sign_code --entitlements "$root/SwiftClient/Sources/GPUPipelineWidget/GPUPipelineWidget.entitlements" "$app/Contents/PlugIns/GPUPipelineWidget.appex"
 sign_code --entitlements "$root/SwiftClient/Sources/GPUWidgetHost/GPUPipelineDesktop.entitlements" "$app"
 codesign --verify --deep --strict -R='anchor apple generic and certificate leaf[subject.OU] = "Z4XV8FPRJF"' "$app"

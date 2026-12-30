@@ -1,0 +1,345 @@
+import AppKit
+import SwiftUI
+import GPUPipelineClient
+
+private struct Layer: Codable, Identifiable {
+    var id: String
+    var strength: Double
+    var enabled = true
+    var trigger = false
+    var fields: [String: Any] {
+        ["id": id, "strength": strength, "enabled": enabled, "use_trigger": trigger]
+    }
+}
+
+private struct EditStage: Codable {
+    var prompt = ""
+    var layers: [Layer] = []
+    var steps = 4
+    var guidance = 1.0
+    var seed = 42
+}
+
+private struct Recipe: Codable {
+    var model = ""
+    var images: [String] = []
+    var stages = [EditStage()]
+    var width = 512
+    var height = 512
+
+    func requests() -> [[String: Any]] {
+        stages.enumerated().map { i, stage in
+            var context: [String: Any] = ["prompt": stage.prompt, "loras": stage.layers.map(\.fields),
+                "seed": stage.seed, "steps": stage.steps, "guidance": stage.guidance,
+                "width": width, "height": height]
+            var inputs: [String: Any] = [:]
+            if i == 0 { context["image_paths"] = images }
+            else { inputs["image_paths"] = ["edit\(i).output.path"] }
+            return ["name": "edit\(i+1)", "model": model, "context": context, "inputs": inputs]
+        }
+    }
+}
+
+struct ImageEditor: View {
+    private let client = InferenceClient(clientName: "gpu-pipeline-editor")
+    @State private var catalog: AdapterCatalog?
+    @State private var recipe = Recipe()
+    @State private var search = ""
+    @State private var selected = 0
+    @State private var roots: [String] = []
+    @State private var dirty = false
+    @State private var busy = false
+    @State private var job: String?
+    @State private var message = ""
+    @State private var output: String?
+
+    private var checkpoint: AdapterCatalog.Checkpoint? {
+        catalog?.models.first { $0.name == recipe.model }
+    }
+    private func adapter(_ id: String) -> AdapterCatalog.Adapter? {
+        catalog?.adapters.first { $0.id == id }
+    }
+    private func load(_ folders: [String] = [], save: Bool = false) async {
+        busy = true
+        defer { busy = false }
+        do {
+            let data = try await client.loras(roots: folders,
+                changes: save ? catalog?.adapters.map(\.changes) : nil, revision: catalog?.revision)
+            catalog = data
+            roots = save ? [] : folders
+            dirty = !roots.isEmpty
+            if recipe.model.isEmpty { recipe.model = data.models.first?.name ?? "" }
+            message = data.warnings.joined(separator: "\n")
+            if data.models.isEmpty { message += " Configure a Klein checkpoint, VAE and text encoder first." }
+        } catch { message = error.localizedDescription }
+    }
+
+    private func choose(folders: Bool) {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = folders
+        panel.canChooseFiles = !folders
+        if !folders { panel.allowedContentTypes = [.png, .jpeg] }
+        panel.allowsMultipleSelection = true
+        guard panel.runModal() == .OK else { return }
+        let paths = panel.urls.map(\.path)
+        if folders { Task { await load(paths) } }
+        else { recipe.images += paths }
+    }
+
+    private func recipeFile(save: Bool) {
+        do {
+            if save {
+                let panel = NSSavePanel()
+                panel.nameFieldStringValue = "Klein recipe.json"
+                if panel.runModal() == .OK, let url = panel.url {
+                    try JSONEncoder().encode(recipe).write(to: url, options: .atomic)
+                }
+            } else {
+                let panel = NSOpenPanel()
+                panel.allowedContentTypes = [.json]
+                if panel.runModal() == .OK, let url = panel.url {
+                    let loaded = try JSONDecoder().decode(Recipe.self, from: Data(contentsOf: url))
+                    guard (1...64).contains(loaded.stages.count) else { throw CocoaError(.fileReadCorruptFile) }
+                    selected = 0
+                    recipe = loaded
+                    output = nil
+                }
+            }
+        } catch { message = error.localizedDescription }
+    }
+
+    private func submit() async {
+        busy = true
+        output = nil
+        message = "Submitting edits…"
+        defer { busy = false; job = nil }
+        do {
+            let handle = try await client.submitChain(steps: recipe.requests())
+            job = handle.requestID
+            message = "Queued · \(handle.requestID)"
+            let result = try await handle.result()
+            let failed = result.steps?.first { $0.status == "failed" }?.name
+            message = [failed, result.error ?? result.status].compactMap { $0 }.joined(separator: " · ")
+            output = result.outputPayload?.objectValue?["path"]?.stringValue
+        } catch { message = error.localizedDescription }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            HSplitView {
+                library.frame(minWidth: 290, idealWidth: 320)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 14) {
+                        Picker("Checkpoint alias", selection: $recipe.model) {
+                            ForEach(catalog?.models ?? [], id: \.name) { item in
+                                Text(item.name).tag(item.name)
+                            }
+                        }
+                        Text("The layers below replace the alias preset. An empty list runs the plain checkpoint.")
+                            .font(.caption).foregroundStyle(.secondary)
+                        if let id = checkpoint?.default_id, let preset = adapter(id) {
+                            Button("Add preset · " + preset.name) {
+                                recipe.stages[selected].layers.append(Layer(id: id, strength: preset.strength))
+                            }.disabled(dirty || preset.missing || preset.family != checkpoint?.family ||
+                                       recipe.stages[selected].layers.contains { $0.id == id })
+                        }
+                        references
+                        stages
+                        HStack {
+                            Button("Open recipe…") { recipeFile(save: false) }
+                            Button("Save recipe…") { recipeFile(save: true) }
+                            Spacer()
+                            Button("Run edits") { Task { await submit() } }
+                                .buttonStyle(.borderedProminent)
+                                .disabled(dirty || checkpoint == nil || recipe.stages.contains { $0.prompt.isEmpty })
+                        }
+                        if let output {
+                            preview(output, size: 320)
+                            Button("Show result in Finder") {
+                                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: output)])
+                            }
+                        }
+                    }.padding()
+                }.frame(minWidth: 540)
+            }.disabled(busy)
+            HStack {
+                if busy { ProgressView().controlSize(.small) }
+                ScrollView { Text(message).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
+                    .frame(height: 46)
+                if let job {
+                    Button("Cancel") {
+                        Task {
+                            do { _ = try await client.cancel(requestID: job) }
+                            catch { message = error.localizedDescription }
+                        }
+                    }
+                }
+            }.padding(.horizontal)
+        }.frame(minWidth: 900, minHeight: 620).task { await load() }
+    }
+
+    private var library: some View {
+        VStack(alignment: .leading) {
+            Text("LoRA library").font(.title2.bold())
+            HStack {
+                Button("Scan folders…") { choose(folders: true) }.disabled(dirty)
+                if dirty {
+                    Button("Confirm") { Task { await load(roots, save: true) } }
+                    Button("Discard") { Task { await load() } }
+                }
+            }
+            if dirty { Text("Review changes before saving the catalog.").font(.caption) }
+            TextField("Search names or categories", text: $search)
+            let rows = (catalog?.adapters ?? []).filter {
+                search.isEmpty || ($0.name + " " + $0.category).localizedCaseInsensitiveContains(search)
+            }
+            let groups = Dictionary(grouping: rows, by: \.category)
+            List {
+                ForEach(groups.keys.sorted(), id: \.self) { category in
+                    Section(category) {
+                        ForEach(groups[category] ?? []) { row in
+                            adapterRow(row)
+                        }
+                    }
+                }
+            }
+        }.padding(12)
+    }
+
+    @ViewBuilder private func adapterRow(_ row: AdapterCatalog.Adapter) -> some View {
+        let reason = row.missing ? "File missing" : row.family.isEmpty ? "Confirm checkpoint family" :
+            row.family != checkpoint?.family ? "Requires \(row.family)" : ""
+        DisclosureGroup {
+            Text(row.path).font(.caption).textSelection(.enabled)
+            if !row.hint.isEmpty { Text(row.hint).font(.caption) }
+            AdapterSettings(row: row) { updated in
+                if let index = catalog?.adapters.firstIndex(where: { $0.id == row.id }) {
+                    catalog?.adapters[index] = updated
+                    dirty = true
+                }
+            }
+        } label: {
+            HStack {
+                VStack(alignment: .leading) {
+                    Text(row.name)
+                    if !reason.isEmpty { Text(reason).font(.caption).foregroundStyle(.secondary) }
+                    if !row.trigger.isEmpty { Text(row.trigger).font(.caption) }
+                }
+                Spacer()
+                Button("Add") {
+                    recipe.stages[selected].layers.append(Layer(id: row.id, strength: row.strength))
+                }.disabled(!reason.isEmpty || dirty || recipe.stages[selected].layers.contains { $0.id == row.id })
+            }
+        }
+    }
+
+    @ViewBuilder private func preview(_ path: String, size: CGFloat) -> some View {
+        if let image = NSImage(contentsOfFile: path) {
+            Image(nsImage: image).resizable().scaledToFit().frame(height: size).help(path)
+        } else { Text("Missing image: \(path)") }
+    }
+
+    private var references: some View {
+        VStack(alignment: .leading) {
+            Button("Add reference images…") { choose(folders: false) }
+            ScrollView(.horizontal) {
+                HStack {
+                    ForEach(recipe.images.indices, id: \.self) { i in
+                        VStack {
+                            preview(recipe.images[i], size: 78)
+                            HStack {
+                                Text("#\(i+1)")
+                                Button("←") { recipe.images.swapAt(i, i-1) }.disabled(i == 0)
+                                Button("Remove") { recipe.images.remove(at: i) }
+                            }
+                        }
+                    }
+                }
+            }
+            HStack {
+                Stepper("Width \(recipe.width)", value: $recipe.width, in: 256...1024, step: 16)
+                Stepper("Height \(recipe.height)", value: $recipe.height, in: 256...1024, step: 16)
+            }
+        }
+    }
+
+    private var stages: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Picker("Stage", selection: $selected) {
+                    ForEach(recipe.stages.indices, id: \.self) { Text("\($0+1)").tag($0) }
+                }
+                Button("Move earlier") {
+                    recipe.stages.swapAt(selected, selected - 1)
+                    selected -= 1
+                }.disabled(selected == 0)
+                Button("Add stage") {
+                    recipe.stages.append(EditStage())
+                    selected = recipe.stages.count - 1
+                }.disabled(recipe.stages.count >= 64)
+                Button("Remove") {
+                    let old = selected
+                    selected = 0
+                    recipe.stages.remove(at: old)
+                }.disabled(recipe.stages.count == 1)
+            }
+            Text(selected == 0 ? "Describe each reference by number." : "This stage edits the previous result.")
+            StageEditor(stage: $recipe.stages[selected], adapters: catalog?.adapters ?? []).id(selected)
+        }
+    }
+}
+
+private struct AdapterSettings: View {
+    @State var row: AdapterCatalog.Adapter
+    let update: (AdapterCatalog.Adapter) -> Void
+    var body: some View {
+        TextField("Name", text: $row.name)
+        TextField("Category", text: $row.category)
+        TextField("Trigger words", text: $row.trigger)
+        Picker("Family", selection: $row.family) {
+            Text("Unconfirmed").tag("")
+            ForEach(["klein-4b", "klein-9b", "klein-base-9b"], id: \.self) { Text($0).tag($0) }
+        }
+        Toggle("Adapter supports negative strength", isOn: $row.negative)
+        Stepper("Default \(row.strength, specifier: "%.2f")", value: $row.strength, in: (row.negative ? -2 : 0)...2, step: 0.05)
+        Button("Apply changes to preview") { update(row) }
+    }
+}
+
+private struct StageEditor: View {
+    @Binding var stage: EditStage
+    let adapters: [AdapterCatalog.Adapter]
+    var body: some View {
+        TextField("Edit prompt", text: $stage.prompt, axis: .vertical).lineLimit(2...6)
+        HStack {
+            Stepper("Steps \(stage.steps)", value: $stage.steps, in: 1...100)
+            Text("Guidance")
+            TextField("Guidance", value: $stage.guidance, format: .number).frame(width: 55)
+            Text("Seed")
+            TextField("Seed", value: $stage.seed, format: .number).frame(width: 100)
+        }
+        Text("Blend layers").font(.headline)
+        ForEach($stage.layers) { $layer in
+            let row = adapters.first { $0.id == layer.id }
+            VStack(alignment: .leading) {
+                Toggle(row?.name ?? "Missing adapter", isOn: $layer.enabled)
+                HStack {
+                    Slider(value: $layer.strength, in: (row?.negative == true ? -2 : 0)...2, step: 0.01)
+                    TextField("Strength", value: $layer.strength, format: .number).frame(width: 62)
+                    Button("Reset") { layer.strength = row?.strength ?? 1 }
+                }
+                HStack {
+                    Toggle("Use trigger", isOn: $layer.trigger).disabled(row?.trigger.isEmpty != false)
+                    Spacer()
+                    let id = layer.id
+                    Button("Move up") {
+                        if let i = stage.layers.firstIndex(where: { $0.id == id }), i > 0 {
+                            stage.layers.swapAt(i, i-1)
+                        }
+                    }
+                    Button("Remove") { stage.layers.removeAll { $0.id == id } }
+                }
+            }.padding(8).background(.quaternary, in: RoundedRectangle(cornerRadius: 8))
+        }
+    }
+}

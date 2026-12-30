@@ -1,0 +1,90 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from gpu_pipeline import image_jobs
+from gpu_pipeline.loras import Catalog
+from gpu_pipeline.runtimes import RuntimeModel
+
+
+class AdapterTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.model = self.root / "flux-2-klein-9b.gguf"
+        self.model.touch()
+        source = str(self.model)
+        self.cfg = RuntimeModel("model", "stable-diffusion.cpp", source, 1, task="image-generation",
+                                sdcpp_vae_path=source, sdcpp_llm_path=source)
+        self.path = self.root / "loras.json"
+        self.catalog = Catalog([self.cfg], self.path)
+        for i in (1, 2):
+            header = json.dumps({"lora_A.weight": {}, "lora_B.weight": {},
+                                 "__metadata__": {"trigger_words": str(i)}}).encode()
+            (self.root / f"pencil{i}.safetensors").write_bytes(len(header).to_bytes(8, "little") + header)
+        preview = self.catalog.query([self.root])
+        self.assertFalse(self.path.exists())
+        self.assertTrue(all(not row["family"] for row in preview["adapters"]))
+        self.ids = [row["id"] for row in preview["adapters"]]
+        changes = [dict(id=k, family="klein-9b", category="Paper", strength=0.6) for k in self.ids]
+        self.catalog.query([self.root], changes, preview["revision"])
+
+    def test_rescan_and_backup(self):
+        before = self.catalog.query()
+        (self.root / "pencil1.safetensors").rename(self.root / "moved.safetensors")
+        with self.assertRaises(ValueError):
+            self.catalog.query([self.root], [], before["revision"])
+        preview = self.catalog.query([self.root, self.root])
+        self.assertEqual(len(preview["adapters"]), 2)
+        self.assertIn("Moved", preview["warnings"][0])
+        self.catalog.query([self.root], [{"id": k} for k in self.ids], preview["revision"])
+        self.assertEqual(len(list(self.root.glob("loras.json.bak-*"))), 1)
+        for row in Catalog([self.cfg], self.path).query()["adapters"]:
+            self.assertEqual((row["category"], row["strength"], row["missing"]), ("Paper", 0.6, False))
+
+    def test_validation(self):
+        item = dict(id=self.ids[0])
+        for fields in (dict(strength=-1), dict(strength=float("nan")), dict(strength=3),
+                       dict(id="unknown"), dict(path="other")):
+            with self.assertRaises(ValueError):
+                self.catalog.resolve(self.cfg, dict(loras=[item | fields]))
+        base = RuntimeModel("base", "stable-diffusion.cpp", "klein-base-9b.gguf", 1, task="image-generation")
+        with self.assertRaises(ValueError):
+            self.catalog.resolve(base, dict(loras=[item]))
+        self.assertFalse(self.catalog.resolve(self.cfg, dict(loras=[item | dict(enabled=False)])))
+
+    def test_blend_and_bypass(self):
+        refs = [str(self.root / name) for name in ("a.png", "b.png")]
+        for ref in refs:
+            Path(ref).write_bytes(b"original")
+        layers = [dict(id=k, strength=v) for k, v in zip(self.ids, (0.25, 0.75))]
+
+        def runner(cmd, cwd):
+            self.assertEqual([cmd[i+1] for i, arg in enumerate(cmd) if arg == "-r"], refs)
+            directory = Path(cmd[cmd.index("--lora-model-dir")+1])
+            paths = sorted(directory.glob("*.safetensors"))
+            self.assertEqual(len(paths), len(layers))
+            parsed = {}
+            lines = []
+            for i, path in enumerate(paths):
+                strength = str(layers[i]["strength"])
+                self.assertIn(f"<lora:{path.stem}:{strength}>", cmd[cmd.index("-p")+1])
+                parsed[str(path)] = strength
+                lines.append(f"(4 / 4) LoRA tensors have been applied, lora_file_path = {path}")
+            Path(cmd[cmd.index("-o")+1]).write_bytes(b"result")
+            log = 'loras: "' + json.dumps(parsed) + '"\n' + "\n".join(lines)
+            return SimpleNamespace(returncode=0, stdout=log.encode(), stderr=b"")
+
+        with patch.object(image_jobs, "HOME", self.root), patch.object(image_jobs, "executable", return_value="cli"):
+            for n in (2, 0):
+                if not n:
+                    layers.clear()
+                result = image_jobs.run(self.cfg, dict(prompt="draw", image_paths=refs, loras=layers),
+                                        catalog=self.catalog, runner=runner)
+                self.assertEqual(len(result["applied"]), n)
+                self.assertEqual(result["recipe"]["image_paths"], refs)
+                self.assertTrue(all(Path(ref).read_bytes() == b"original" for ref in refs))

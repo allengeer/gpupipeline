@@ -103,7 +103,7 @@ class WorkerCancellationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_cancel_running_drains_request_and_invalidates_residency(self):
         self.executable()
-        with patch.object(runtimes, "_http_json", return_value={"data": []}):
+        with patch.object(runtimes, "_http_json", return_value={"data": [{"id": str(self.model.resolve())}]}):
             await self.backend.load_model("chat")
         await self.wait_for_start()
         active = self.backend._active
@@ -179,7 +179,7 @@ class WorkerCancellationTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNotNone(self.processes[-1].returncode)
             self.assertEqual(pipeline.resident_models, ())
         response = {"choices": [{"message": {"content": "back"}}]}
-        with patch.object(runtimes, "_http_json", side_effect=[{"data": []}, response]):
+        with patch.object(runtimes, "_http_json", side_effect=[{"data": [{"id": str(self.model.resolve())}]}, response]):
             follow_up = await asyncio.wait_for(pipeline.submit(InferenceRequest("chat", "c")), 5)
         self.assertEqual(follow_up.output, "back")
 
