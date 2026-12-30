@@ -11,6 +11,7 @@ struct GPUPipelineMonitorApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
+        Window("Image Editor", id: "image-editor") { ImageEditor() }
     }
 }
 
@@ -78,6 +79,7 @@ private final class MonitorState: ObservableObject {
 }
 
 private struct MonitorView: View {
+    @Environment(\.openWindow) private var openWindow
     @StateObject private var state = MonitorState()
     @Namespace private var cubeFlight
     private let background = Color(red: 0.035, green: 0.072, blue: 0.145)
@@ -104,6 +106,7 @@ private struct MonitorView: View {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 7) {
                     Image("gpupipeline-mark", bundle: .module).resizable().frame(width: 30, height: 30).accessibilityHidden(true)
+                    Button("Image Editor…") { openWindow(id: "image-editor") }
                     Text("GPU Pipeline").font(.system(size: 15, weight: .bold)).tracking(-0.3)
                 }
                 Text("Memory & workload").font(.system(size: 27, weight: .semibold, design: .rounded)).foregroundStyle(.white)

@@ -71,6 +71,8 @@ def validate_chain(message: dict, models: dict) -> list[Step]:
         task = getattr(models[model], "task", "chat")
         if ({"text", "prompt"} & inputs.keys()) and len({"text", "prompt"} & (inputs.keys() | context.keys())) > 1:
             raise ValueError(f"{name}: use a single prompt or text mapping")
+        if "loras" in inputs:
+            raise ValueError(f"{name}: specify adapters by catalog ID in context")
         references = []
         for key, value in inputs.items():
             if isinstance(value, list):

@@ -100,6 +100,15 @@ def _stop_worker(process: subprocess.Popen[bytes]) -> None:
                         os.killpg(process.pid, 0)
                     except ProcessLookupError:
                         return
+                    except PermissionError:
+                        # macOS can briefly deny a probe while reaping the last
+                        # descendant. Never infer exit or escalate on denial.
+                        if time.monotonic() + 0.02 >= deadline:
+                            raise
+                        time.sleep(0.02)
+                        if time.monotonic() >= deadline:
+                            raise
+                        continue
                 time.sleep(0.02)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise WorkerShutdownError(f"Could not stop worker {process.pid}") from exc
@@ -332,6 +341,8 @@ class LocalRuntimeBackend:
         self.log_dir.mkdir(parents=True, exist_ok=True)
         self._active: _Process | None = None
         self.max_resident_models = 1
+        from .loras import Catalog
+        self.loras = Catalog(models, log_dir.parent / "loras.json")
         self._budget_bytes = 0
         self._load_lock = asyncio.Lock()
 
@@ -356,9 +367,14 @@ class LocalRuntimeBackend:
             and self._active.process.poll() is None
         )
 
-    async def load_model(self, model: str) -> None:
+    def one_shot(self, model, context):
+        cfg = self.models[model]
+        return cfg.runtime == "sd-cli" or (cfg.runtime == "stable-diffusion.cpp" and
+                (bool(cfg.lora_path) or (isinstance(context, dict) and "loras" in context)))
+
+    async def load_model(self, model: str, isolated: bool = False) -> None:
         async with self._load_lock:
-            if self._active and self._active.model.name == model and self._active.process.poll() is None:
+            if not isolated and self._active and self._active.model.name == model and self._active.process.poll() is None:
                 return
             if self._active:
                 await self._stop_active()
@@ -366,7 +382,7 @@ class LocalRuntimeBackend:
             path = Path(cfg.path).expanduser()
             if not path.exists():
                 raise FileNotFoundError(f"Model path does not exist: {path}")
-            if cfg.runtime == "sd-cli":
+            if isolated or self.one_shot(model, None):
                 from .image_jobs import executable
                 executable()
                 return
@@ -492,14 +508,22 @@ class LocalRuntimeBackend:
                         raise RuntimeError(f"{cfg.runtime} exited with status {process.returncode}; see {log_path}")
                     try:
                         entries = await asyncio.to_thread(_http_json, base + "/models", None, token, 2.0)
+                    except Exception as exc:
+                        last_error = str(exc)
+                    else:
                         data = entries.get("data", [])
                         if data or cfg.runtime == "mlx":
-                            if data:
+                            if cfg.runtime == "mlx" and cfg.task in ("chat", "multimodal-chat"):
+                                target = str(path.resolve())
+                                matches = [item for item in data if isinstance(item, dict)
+                                           and item.get("id") == target] if isinstance(data, list) else []
+                                if len(matches) != 1:
+                                    raise RuntimeError(f"MLX expected one configured model {target}, found {len(matches)}")
+                                active.api_model = target
+                            elif data:
                                 active.api_model = str(data[0].get("id", "default_model"))
                             self._active = active
                             return
-                    except Exception as exc:
-                        last_error = str(exc)
                     await asyncio.sleep(0.5)
                 raise TimeoutError(f"{cfg.runtime} did not become ready: {last_error}; see {log_path}")
             except (Exception, asyncio.CancelledError):
@@ -528,11 +552,11 @@ class LocalRuntimeBackend:
         self._active = None
 
     async def infer(self, model: str, context: Any) -> Any:
-        if model in self.models and self.models[model].runtime == "sd-cli":
+        if model in self.models and self.one_shot(model, context):
             from .image_jobs import run
             stop = threading.Event()
             request = asyncio.create_task(asyncio.to_thread(
-                run, self.models[model], context, runner=partial(_run_cli, stop)
+                run, self.models[model], context, runner=partial(_run_cli, stop), catalog=self.loras
             ))
             try:
                 return InferenceOutput(text=await asyncio.shield(request))

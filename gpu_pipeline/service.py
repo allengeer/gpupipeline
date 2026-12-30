@@ -105,6 +105,16 @@ class PipelineService:
             op = message.get("op")
             if op == "ping":
                 await self._send(writer, {"ok": True, "service": "gpu-pipeline"})
+            elif op == "loras":
+                catalog = getattr(self.pipeline.backend, "loras", None)
+                if catalog is None:
+                    raise ValueError("LoRA catalog unavailable")
+                roots = message.get("roots", [])
+                if not isinstance(roots, list) or not all(isinstance(r, str) and r for r in roots):
+                    raise ValueError("roots must be a list of folders")
+                result = await asyncio.to_thread(catalog.query, roots, message.get("changes"),
+                                                 message.get("revision"))
+                await self._send(writer, result)
             elif op == "models":
                 await self._send(writer, {"models": [
                     {"name": name, "input_constraints": constraints(cfg), "runtime": cfg.runtime, "path": cfg.path,
@@ -138,7 +148,7 @@ class PipelineService:
             elif op in ("get", "wait", "cancel"):
                 await self._get(message, writer, wait=(op != "get"))
             else:
-                raise ValueError("op must be ping, models, status, submit, submit_chain, cancel, get, or wait")
+                raise ValueError("op must be ping, loras, models, status, submit, submit_chain, cancel, get, or wait")
         except EOFError:
             pass
         except Exception as exc:
@@ -169,6 +179,18 @@ class PipelineService:
             cfg = getattr(self.pipeline.backend, "models", {}).get(model)
             if cfg is not None:
                 context = await asyncio.to_thread(resolve_inputs, cfg, context)
+        # Check all adapter IDs before executing even the first stage. The worker
+        # rechecks file content immediately before using each enabled adapter.
+        catalog = getattr(self.pipeline.backend, "loras", None)
+        if catalog:
+            stages = [(s.name, s.model, s.context) for s in steps] if steps else [(model, model, context)]
+            for label, alias, settings in stages:
+                spec = self.pipeline.backend.models[alias]
+                if isinstance(settings, dict) and ("loras" in settings or getattr(spec, "lora_path", None)):
+                    try:
+                        await asyncio.to_thread(catalog.resolve, spec, settings, verify_files=False)
+                    except ValueError as exc:
+                        raise ValueError(f"{label}: {exc}") from exc
         request_id = str(message.get("request_id") or uuid.uuid4())
         req = InferenceRequest(model=model, context=context, request_id=request_id,
                                priority=int(message.get("priority", 0)),

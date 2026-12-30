@@ -282,3 +282,57 @@ def discover_cli(config: Path, roots: list[Path], apply: bool) -> None:
     finally:
         temp.unlink(missing_ok=True)
     print(f"Saved {config}. Restart GPU Pipeline to reload the model catalog.")
+
+
+def inspect_adapter(path: Path) -> dict | None:
+    """Read only the safetensors header. A filename alone cannot establish a LoRA."""
+    if path.suffix.lower() != ".safetensors" or path.is_symlink() or not path.is_file():
+        return None
+    with path.open("rb") as stream:
+        length = int.from_bytes(stream.read(8), "little")
+        if not 2 <= length <= _METADATA_LIMIT:
+            raise ValueError("unreadable or oversized safetensors header")
+        header = json.loads(stream.read(length))
+    if not isinstance(header, dict):
+        raise ValueError("invalid safetensors header")
+    keys = {k.lower() for k in header if k != "__metadata__"}
+    pairs = {"lora_a": "lora_b", "lora_down": "lora_up", "lora.down": "lora.up", "lora.a": "lora.b"}
+    down = [(key, tag) for key in keys for tag in pairs if tag + "." in key]
+    if not down:
+        return None
+    if any(key.replace(tag + ".", pairs[tag] + ".") not in keys for key, tag in down):
+        raise ValueError("incomplete LoRA tensor pair")
+    meta = header.get("__metadata__", {})
+    if not isinstance(meta, dict):
+        raise ValueError("invalid adapter metadata")
+    identity = " ".join(str(meta.get(k, "")) for k in
+                        ("ss_base_model_version", "modelspec.architecture", "base_model"))
+    sidecar = path.parent / "adapter_config.json"
+    if path.stem == "adapter_model" and sidecar.exists():
+        config = _metadata(sidecar)
+        identity += " " + str(config.get("base_model_name_or_path", ""))
+    label = path.parent.name if path.stem == "adapter_model" else path.stem
+    words = (label + " " + str(meta.get("modelspec.tags", ""))).lower()
+    categories = [
+        ("Utility sliders", "slider"), ("Pixel art", "pixel"), ("Cyberpunk", "cyberpunk|shadow.circuit"),
+        ("Photography & realism", "realism|photo|2real"), ("Anime", "anime|manga"),
+        ("Pencil & sketch", "pencil|sketch"), ("Illustration & painting", "impression|paint|illus"),
+    ]
+    category = next((name for name, pattern in categories if re.search(pattern, words)), "Uncategorized")
+    trigger = meta.get("modelspec.trigger_phrase", meta.get("trigger_words", ""))
+    return dict(name=label, category=category, trigger=str(trigger)[:256],
+                hint=identity.strip()[:256], path=str(path.absolute()))
+
+
+def adapter_files(roots):
+    for root in roots:
+        folder = Path(root).expanduser()
+        if folder.is_symlink() or not folder.is_dir():
+            raise ValueError(f"Select a local folder: {folder}")
+        def fail(exc):
+            raise exc
+        for parent, dirs, files in os.walk(folder.resolve(), onerror=fail):
+            dirs[:] = sorted(d for d in dirs if not (Path(parent) / d).is_symlink())
+            for name in sorted(files):
+                if name.lower().endswith(".safetensors"):
+                    yield Path(parent) / name

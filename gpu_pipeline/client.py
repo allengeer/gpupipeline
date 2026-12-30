@@ -103,6 +103,14 @@ class InferenceClient:
         writer.close()
         return response
 
+    async def loras(self, roots: list[str] | None = None, *, changes: list[dict] | None = None,
+                    revision: str | None = None) -> dict:
+        """List or preview local adapters. Supply changes and preview revision to persist."""
+        response, _, writer = await self._call(dict(op="loras", roots=roots or [],
+                                                   changes=changes, revision=revision))
+        writer.close()
+        return response
+
     async def models(self) -> list[dict[str, Any]]:
         response, _, writer = await self._call({"op": "models"})
         writer.close()

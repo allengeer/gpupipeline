@@ -73,8 +73,29 @@ ditto "$ROOT/build/mac/Build/Products/Release/$APP" "$STAGE/$APP"
 test -d "$STAGE/$APP/Contents/PlugIns/GPUPipelineWidget.appex"
 test "$(plutil -extract CFBundleIdentifier raw "$STAGE/$APP/Contents/Info.plist")" = codes.lonestar.gpupipeline
 test "$(plutil -extract CFBundleIdentifier raw "$STAGE/$APP/Contents/PlugIns/GPUPipelineWidget.appex/Contents/Info.plist")" = codes.lonestar.gpupipeline.widget
+swift build --package-path "$ROOT/SwiftClient" -c release --product GPUPipelineMonitor --arch arm64
+bin="$(swift build --package-path "$ROOT/SwiftClient" -c release --arch arm64 --show-bin-path)"
+helper="$STAGE/$APP/Contents/Helpers/GPUPipelineMonitor.app"
+mkdir -p "$helper/Contents/MacOS" "$helper/Contents/Resources"
+ditto "$bin/GPUPipelineMonitor" "$helper/Contents/MacOS/GPUPipelineMonitor"
+resources="GPUPipelineClient_GPUPipelineMonitor.bundle"
+ditto "$bin/$resources" "$helper/Contents/Resources/$resources"
+cat > "$helper/Contents/Info.plist" <<PLIST
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>GPUPipelineMonitor</string>
+<key>CFBundleIdentifier</key><string>codes.lonestar.gpupipeline.monitor</string>
+<key>CFBundleName</key><string>GPU Pipeline Monitor</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>$version</string>
+<key>CFBundleVersion</key><string>6</string>
+<key>NSPrincipalClass</key><string>NSApplication</string>
+</dict></plist>
+PLIST
 case "${SIGNING_MODE:-development}" in
-  development) ;;
+  development)
+    codesign --force --sign - "$helper"
+    codesign --force --sign - --entitlements "$ROOT/SwiftClient/Sources/GPUWidgetHost/GPUPipelineDesktop.entitlements" "$STAGE/$APP"
+    ;;
   payload|release) "$ROOT/scripts/sign_macos_payload.sh" "$STAGE" ;;
   *) echo "Unknown SIGNING_MODE" >&2; exit 1 ;;
 esac

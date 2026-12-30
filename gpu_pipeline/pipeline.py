@@ -146,15 +146,21 @@ class InferencePipeline:
             "pause_reason": reason,
         }
 
-    def _warm(self, model: str) -> bool:
+    def _isolated(self, model, context):
+        one_shot = getattr(self.backend, "one_shot", None)
+        return one_shot is not None and one_shot(model, context)
+
+    def _warm(self, model: str, context=None) -> bool:
+        if model not in self._resident or self._isolated(model, context):
+            return False
         loaded = getattr(self.backend, "is_model_loaded", None)
-        return model in self._resident and (loaded is None or loaded(model))
+        return loaded is None or loaded(model)
 
     def _refresh_pauses(self) -> None:
         # Queue mutations are synchronous on the service loop. Timers still run
         # while the worker is busy serving a resident model.
         for item in self._queue:
-            blocked = self.metrics and self.metrics.paused and not self._warm(item.request.model)
+            blocked = self.metrics and self.metrics.paused and not self._warm(item.request.model, item.request.context)
             if blocked and not item.deadline:
                 item.deadline = asyncio.get_running_loop().call_later(
                     self.config.pressure_timeout_seconds, self._expire, item)
@@ -216,7 +222,7 @@ class InferencePipeline:
                                          "worker_shutdown_failed", self._shutdown_failure)
                     continue
                 if self.metrics and self.metrics.paused:
-                    eligible = [q for q in self._queue if self._warm(q.request.model)]
+                    eligible = [q for q in self._queue if self._warm(q.request.model, q.request.context)]
                     if not eligible:
                         break
                     item = self._choose_eligible(eligible)
@@ -293,7 +299,13 @@ class InferencePipeline:
             except Exception:
                 # Invalid requests are still dispatched and returned as errors.
                 spec = None
-            if model in resident:
+            isolated = spec and self._isolated(model, item.request.context)
+            if isolated:
+                # A CLI invocation displaces the server and leaves no resident weights.
+                resident.clear()
+                used = 0
+                elapsed += self._load_time_estimates.get(model, spec.load_seconds)
+            elif model in resident:
                 resident.move_to_end(model)
             else:
                 default_load = spec.load_seconds if spec else 0.0
@@ -314,18 +326,23 @@ class InferencePipeline:
             cost += weight * elapsed
         return cost
 
-    async def _ensure_resident(self, model: str) -> float:
+    async def _ensure_resident(self, model: str, context=None) -> float:
         spec = self.backend.model_spec(model)
         budget = self.backend.memory_budget_bytes
         if spec.memory_bytes > budget:
             raise MemoryError(f"model {model!r} needs {spec.memory_bytes} bytes, budget is {budget}")
         is_loaded = getattr(self.backend, "is_model_loaded", None)
-        if model in self._resident and (is_loaded is None or is_loaded(model)):
+        isolated = self._isolated(model, context)
+        if not isolated and model in self._resident and (is_loaded is None or is_loaded(model)):
             self._resident.move_to_end(model)
             return 0.0
         await self._check_load()
         if model in self._resident:
+            if isolated:
+                await self.backend.unload_model(model)
             self._resident.pop(model)
+            if isolated:
+                await self._check_load()
         used = sum(self._resident.values())
         max_resident = getattr(self.backend, "max_resident_models", None)
         while self._resident and (
@@ -339,13 +356,17 @@ class InferencePipeline:
         load_started = time.monotonic()
         self._loading_model = model
         try:
-            await self._interruptible(self.backend.load_model, model)
+            if isolated:
+                await self._interruptible(self.backend.load_model, model, True)
+            else:
+                await self._interruptible(self.backend.load_model, model)
         finally:
             self._loading_model = None
         measured_load = time.monotonic() - load_started
         prior_load = self._load_time_estimates.get(model)
         self._load_time_estimates[model] = measured_load if prior_load is None else 0.7 * prior_load + 0.3 * measured_load
-        self._resident[model] = spec.memory_bytes
+        if not isolated:
+            self._resident[model] = spec.memory_bytes
         return measured_load
 
     async def _execute(self, item: _Queued) -> None:
@@ -357,7 +378,7 @@ class InferencePipeline:
         try:
             if item.on_started is not None:
                 item.on_started()
-            model_load_seconds = await self._ensure_resident(req.model)
+            model_load_seconds = await self._ensure_resident(req.model, req.context)
             inference_started = time.monotonic()
             output = await self._interruptible(self.backend.infer, req.model, req.context)
             inference_seconds = time.monotonic() - inference_started

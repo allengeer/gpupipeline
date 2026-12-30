@@ -16,7 +16,7 @@ from gpu_pipeline.runtimes import LocalRuntimeBackend, RuntimeModel, WorkerShutd
 
 class WorkerCancellationTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
+        tmp = tempfile.TemporaryDirectory(dir="/tmp")
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.model = self.root / "model"
@@ -52,6 +52,24 @@ class WorkerCancellationTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ProcessLookupError):
             os.killpg(proc.pid, 0)
 
+    def test_shutdown_probe_retries_only_transient_denial(self):
+        from unittest.mock import Mock
+        proc = Mock(pid=12345)
+        proc.poll.side_effect = [None, 0, 0]
+        with patch.object(runtimes.os, "killpg", side_effect=[None, PermissionError(), ProcessLookupError()]) as send:
+            runtimes._stop_worker(proc)
+        self.assertEqual([c.args[1] for c in send.call_args_list], [signal.SIGTERM, 0, 0])
+
+    def test_persistent_probe_denial_quarantines_worker(self):
+        from unittest.mock import Mock
+        proc = Mock(pid=12345)
+        proc.poll.side_effect = [None, 0]
+        with patch.object(runtimes, "_STOP_GRACE", 0.01), patch.object(
+                runtimes.os, "killpg", side_effect=[None, PermissionError()]) as send:
+            with self.assertRaises(WorkerShutdownError):
+                runtimes._stop_worker(proc)
+        self.assertEqual([c.args[1] for c in send.call_args_list], [signal.SIGTERM, 0])
+
     def clean_workers(self):
         for proc in self.processes:
             if proc.poll() is None:
@@ -60,8 +78,10 @@ class WorkerCancellationTests(unittest.IsolatedAsyncioTestCase):
 
     def executable(self, *, stubborn=False):
         # Use a short shebang even when the test runner is in a long virtualenv path.
+        interpreter = self.root / "python"
+        interpreter.symlink_to(sys.executable)
         self.worker.write_text(
-            f"#!{sys.executable}\n"
+            f"#!{interpreter}\n"
             "import os, signal, time\n"
             + ("signal.signal(signal.SIGTERM, signal.SIG_IGN)\n" if stubborn else "")
             + f"open({str(self.started)!r}, 'w').close()\n"
@@ -103,7 +123,7 @@ class WorkerCancellationTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_cancel_running_drains_request_and_invalidates_residency(self):
         self.executable()
-        with patch.object(runtimes, "_http_json", return_value={"data": []}):
+        with patch.object(runtimes, "_http_json", return_value={"data": [{"id": str(self.model.resolve())}]}):
             await self.backend.load_model("chat")
         await self.wait_for_start()
         active = self.backend._active
@@ -179,7 +199,7 @@ class WorkerCancellationTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNotNone(self.processes[-1].returncode)
             self.assertEqual(pipeline.resident_models, ())
         response = {"choices": [{"message": {"content": "back"}}]}
-        with patch.object(runtimes, "_http_json", side_effect=[{"data": []}, response]):
+        with patch.object(runtimes, "_http_json", side_effect=[{"data": [{"id": str(self.model.resolve())}]}, response]):
             follow_up = await asyncio.wait_for(pipeline.submit(InferenceRequest("chat", "c")), 5)
         self.assertEqual(follow_up.output, "back")
 

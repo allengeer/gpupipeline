@@ -271,6 +271,19 @@ public struct InferenceClient: Sendable {
         }.value
     }
 
+    public func loras(roots: [String] = [], changes: [[String: Any]]? = nil,
+                      revision: String? = nil) async throws -> AdapterCatalog {
+        let path = socketPath
+        return try await Task.detached {
+            var message: [String: Any] = ["op": "loras", "roots": roots]
+            if let changes { message["changes"] = changes }
+            if let revision { message["revision"] = revision }
+            let response = try Self.call(message, path: path)
+            return try JSONDecoder().decode(AdapterCatalog.self,
+                from: JSONSerialization.data(withJSONObject: response))
+        }.value
+    }
+
     public func models() async throws -> [ModelInfo] {
         let path = socketPath
         return try await Task.detached {
@@ -422,4 +435,27 @@ public struct PipelineMetrics: Sendable {
 
     /// WidgetKit may miss the requested one-minute refresh. Mark readings stale after two.
     public var staleAt: Date? { sampledAt?.addingTimeInterval(120) }
+}
+
+public struct AdapterCatalog: Decodable, Sendable {
+    public struct Checkpoint: Decodable, Sendable {
+        public let name, family: String
+        public let default_id: String?
+        public let default_strength: Double?
+    }
+    public struct Adapter: Decodable, Identifiable, Sendable {
+        public let id, path, hint: String
+        public let missing: Bool
+        public var name, family, category, trigger: String
+        public var negative: Bool
+        public var strength: Double
+        public var changes: [String: Any] {
+            ["id": id, "name": name, "family": family, "category": category,
+             "trigger": trigger, "strength": strength, "negative": negative]
+        }
+    }
+    public let models: [Checkpoint]
+    public var adapters: [Adapter]
+    public let revision: String
+    public let warnings: [String]
 }

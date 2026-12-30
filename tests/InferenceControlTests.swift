@@ -5,6 +5,10 @@ import Foundation
 struct InferenceControlTests {
     static func main() async throws {
         let client = InferenceClient(socketPath: CommandLine.arguments[1], clientName: "swift-test")
+        let catalog = try await client.loras()
+        precondition(catalog.adapters.isEmpty && !catalog.revision.isEmpty)
+        let confirmed = try await client.loras(changes: [], revision: catalog.revision)
+        precondition(confirmed.revision == catalog.revision)
         let models = try await client.models()
         let limits = models.first { $0.name == "draw" }?.input_constraints
         precondition(limits?.accepts_reference_images == true && limits?.requires_prompt == true)

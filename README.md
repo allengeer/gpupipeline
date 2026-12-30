@@ -35,6 +35,12 @@ brew upgrade --cask allengeer/brews/gpu-pipeline
 
 To uninstall, run `brew uninstall --cask allengeer/brews/gpu-pipeline`. Keep the [shared tap](https://github.com/allengeer/brews) if you use its other casks. [View the cask definition](https://github.com/allengeer/brews/blob/main/Casks/gpu-pipeline.rb).
 
+## Editing images with Klein and LoRAs
+
+Open **Monitor and Image Editor** from the menu bar, then **Image Editor**. Configure a Klein GGUF checkpoint, matching VAE and text encoder first. Choose **Scan folders** to preview local LoRAs. Confirm the checkpoint family of uncertain matches before using them.
+
+Add reference images in prompt order. Add several layers to blend styles in one pass, or choose **Add stage** to edit the preceding result. Save a recipe to reuse the inputs and settings. See [adapter setup, compatibility and client examples](docs/app-adoption.md#klein-image-recipes).
+
 ## Current implementation
 
 GPU Pipeline runs as a per-user service. Clients connect over a permission-restricted Unix domain socket. The service manages model processes and runs one inference request at a time.

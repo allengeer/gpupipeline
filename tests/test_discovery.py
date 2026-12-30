@@ -143,3 +143,20 @@ class DiscoveryTests(unittest.TestCase):
         self.assertFalse(self.config.exists())
         self.scan(confirm="yes")
         self.assertEqual(json.loads(self.config.read_text())["models"][0]["name"], "example")
+
+
+class AdapterDiscoveryTests(unittest.TestCase):
+    def test_metadata_only(self):
+        from gpu_pipeline.discovery import inspect_adapter
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp, "pencil.safetensors")
+            path.write_bytes(struct.pack("<Q", 1 << 30))
+            with self.assertRaises(ValueError):
+                inspect_adapter(path)
+            for keys in [["base.weight"], ["test.lora_A.weight", "test.lora_B.weight"]]:
+                raw = json.dumps({key: {} for key in keys}).encode()
+                path.write_bytes(struct.pack("<Q", len(raw)) + raw)
+                if len(keys) == 1:
+                    self.assertIsNone(inspect_adapter(path))
+                else:
+                    self.assertEqual(inspect_adapter(path)["category"], "Pencil & sketch")

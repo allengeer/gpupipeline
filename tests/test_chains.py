@@ -38,6 +38,8 @@ class FakeModels:
             "scale": RuntimeModel("scale", "mlx-image", "", 50, task="image-upscale"),
             "vision": RuntimeModel("vision", "mlx-vlm", "", 50, task="vision"),
         }
+        from gpu_pipeline.loras import Catalog
+        self.loras = Catalog([], root / "loras.json")
         self.calls = []
         self.loads = []
         self.held = asyncio.Event()
@@ -100,6 +102,24 @@ class ChainTests(unittest.IsolatedAsyncioTestCase):
         self.models.release.set()
         self.task.cancel()
         await asyncio.gather(self.task, return_exceptions=True)
+
+    async def test_adapter_catalog_and_reference_recipe(self):
+        catalog = await self.client.loras()
+        self.assertEqual(catalog["adapters"], [])
+        self.models.models["draw"] = RuntimeModel("draw", "stable-diffusion.cpp",
+                                                 "klein-9b.gguf", 1, task="image-generation")
+        steps = [
+            {"name": "paint", "model": "draw", "context": {"prompt": "sky", "loras": []}},
+            {"name": "edit", "model": "draw", "context": {"prompt": "blue", "loras": []},
+             "inputs": {"image_paths": ["paint.output.path"]}},
+        ]
+        result = await (await self.client.submit_chain(steps)).result()
+        self.assertEqual(result["status"], "succeeded")
+        self.assertEqual(self.models.calls[-1][1]["image_paths"], [str((self.root / "image.png").resolve())])
+        steps[1]["context"].pop("loras")
+        steps[1]["inputs"]["loras"] = "paint.output"
+        with self.assertRaisesRegex(RuntimeError, "catalog ID"):
+            await self.client.submit_chain(steps)
 
     async def test_chain_reconnect_and_restart(self):
         job = await self.client.submit_chain(example())
@@ -244,6 +264,8 @@ class ChainTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(constraints(model)["accepts_reference_images"])
         with self.assertRaisesRegex(ValueError, "at most 0"):
             resolve_inputs(model, {"prompt": "p", "image": "/not-used"})
+        klein = RuntimeModel("style", "sd-cli", "flux-2-klein-9b.gguf", 50, task="image-generation")
+        self.assertTrue(constraints(klein)["accepts_reference_images"])
         model = RuntimeModel("edit", "mflux", "", 50, task="image-generation")
         self.assertTrue(constraints(model)["accepts_reference_images"])
         with self.assertRaisesRegex(ValueError, "multiple of 16"):
