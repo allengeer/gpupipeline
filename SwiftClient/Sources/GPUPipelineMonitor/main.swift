@@ -74,7 +74,7 @@ private final class MonitorState: ObservableObject {
 private struct MonitorView: View {
     @StateObject private var state = MonitorState()
     @Namespace private var cubeFlight
-    private let background = Color(red: 0.035, green: 0.055, blue: 0.075)
+    private let background = Color(red: 0.035, green: 0.072, blue: 0.145)
 
     var body: some View {
         ZStack {
@@ -96,15 +96,18 @@ private struct MonitorView: View {
     private var header: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 5) {
-                Text("GPU PIPELINE").font(.system(size: 11, weight: .bold, design: .monospaced)).tracking(2.2).foregroundStyle(.mint)
+                HStack(spacing: 7) {
+                    Image("gpupipeline-mark", bundle: .module).resizable().frame(width: 30, height: 30).accessibilityHidden(true)
+                    Text("GPU Pipeline").font(.system(size: 15, weight: .bold)).tracking(-0.3)
+                }
                 Text("Memory & workload").font(.system(size: 27, weight: .semibold, design: .rounded)).foregroundStyle(.white)
             }
             Spacer()
             HStack(spacing: 7) {
-                Circle().fill(state.connected ? Color.green : Color.orange).frame(width: 7, height: 7)
+                Circle().fill(state.connected ? Color.mint : Color.secondary).frame(width: 7, height: 7)
                 Text(state.connected ? "LIVE" : "OFFLINE").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1.1)
             }
-            .foregroundStyle(state.connected ? Color.green : Color.orange)
+            .foregroundStyle(state.connected ? Color.mint : Color.secondary)
             .padding(.horizontal, 11).padding(.vertical, 8)
             .background(.white.opacity(0.06), in: Capsule())
         }
@@ -120,7 +123,7 @@ private struct MonitorView: View {
             }
             memoryGrid
             HStack(spacing: 14) {
-                legend(color: .green, title: "FREE")
+                legend(color: .gray, title: "FREE")
                 ForEach(state.resident, id: \.self) { name in legend(color: color(for: name), title: name) }
                 if let loading = state.loadingModel { legend(color: color(for: loading), title: "LOADING") }
             }
@@ -128,7 +131,7 @@ private struct MonitorView: View {
             .lineLimit(1).minimumScaleFactor(0.75)
         }
         .padding(19)
-        .background(Color(red: 0.07, green: 0.095, blue: 0.12), in: RoundedRectangle(cornerRadius: 18))
+        .background(Color(red: 0.075, green: 0.14, blue: 0.23), in: RoundedRectangle(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.07), lineWidth: 1))
     }
 
@@ -155,8 +158,8 @@ private struct MonitorView: View {
                 }
             }
             ForEach(0..<freeSlots, id: \.self) { _ in
-                RoundedRectangle(cornerRadius: 5).fill(Color.green.opacity(0.15))
-                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.green.opacity(0.28), lineWidth: 1))
+                RoundedRectangle(cornerRadius: 5).fill(Color.white.opacity(0.15))
+                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.white.opacity(0.28), lineWidth: 1))
                     .frame(height: 29)
             }
         }
@@ -186,7 +189,7 @@ private struct MonitorView: View {
             }
         }
         .padding(19)
-        .background(Color(red: 0.07, green: 0.095, blue: 0.12), in: RoundedRectangle(cornerRadius: 18))
+        .background(Color(red: 0.075, green: 0.14, blue: 0.23), in: RoundedRectangle(cornerRadius: 18))
         .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.07), lineWidth: 1))
     }
 
@@ -222,7 +225,7 @@ private struct MonitorView: View {
     }
 
     private func color(for name: String) -> Color {
-        let palette: [Color] = [Color(red: 0.25, green: 0.72, blue: 1), Color(red: 0.72, green: 0.48, blue: 1), Color(red: 1, green: 0.45, blue: 0.38), Color(red: 1, green: 0.68, blue: 0.24), Color(red: 0.3, green: 0.86, blue: 0.71)]
+        let palette: [Color] = [Color(red: 0.28, green: 0.61, blue: 1), Color(red: 0.37, green: 0.95, blue: 0.87), Color(red: 1, green: 0.75, blue: 0.35)]
         let index = abs(name.unicodeScalars.reduce(0) { ($0 &* 31) &+ Int($1.value) }) % palette.count
         return palette[index]
     }

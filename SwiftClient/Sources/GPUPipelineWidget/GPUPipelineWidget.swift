@@ -78,185 +78,163 @@ private struct GPUStatusProvider: TimelineProvider {
     }
 }
 
-private struct MemoryBlock: Identifiable {
-    let id: String
-    let model: String?
-    let loading: Bool
-    let active: Bool
-}
-
 private struct GPUPipelineWidgetView: View {
     @Environment(\.widgetFamily) private var family
     let entry: GPUStatusEntry
-    private let gib = 1_073_741_824
-
-    private var capacity: Int { max(1, min(192, Int(ceil(Double(max(entry.budgetBytes, 1)) / Double(gib))))) }
-    private var blocks: [MemoryBlock] {
-        var result: [MemoryBlock] = []
+    private var small: Bool { family == .systemSmall }
+    private var large: Bool { family == .systemLarge }
+    private let ink = Color(red: 0.035, green: 0.072, blue: 0.145)
+    private let aqua = Color(red: 0.37, green: 0.95, blue: 0.87)
+    private let amber = Color(red: 1, green: 0.75, blue: 0.35)
+    private let muted = Color.white.opacity(0.71)
+    private var names: [String] {
         var names = entry.residents
         if let loading = entry.loadingModel, !names.contains(loading) { names.append(loading) }
-        for name in names {
-            let bytes = entry.model(name)?.memory_bytes ?? gib
-            let count = max(1, Int(ceil(Double(bytes) / Double(gib))))
-            for index in 0..<count {
-                result.append(MemoryBlock(id: "\(name)-\(index)", model: name,
-                                          loading: entry.loadingModel == name, active: entry.activeModel == name))
-            }
-        }
-        let free = max(0, capacity - result.count)
-        result.append(contentsOf: (0..<free).map { _ in MemoryBlock(id: UUID().uuidString, model: nil, loading: false, active: false) })
-        return Array(result.prefix(capacity))
+        return names
+    }
+
+    private func gib(_ value: Int) -> String {
+        let number = Double(value) / 1_073_741_824
+        return String(format: number.rounded() == number ? "%.0f" : "%.1f", number)
+    }
+
+    private func tint(_ name: String) -> Color {
+        if entry.loadingModel == name { return amber }
+        if entry.activeModel == name { return aqua }
+        let palette = [Color(red: 0.28, green: 0.61, blue: 1), amber, Color(red: 0.66, green: 0.58, blue: 1)]
+        return palette[(names.firstIndex(of: name) ?? 0) % palette.count]
+    }
+
+    private var face: String {
+        if !entry.connected { return "ButlerOffline" }
+        if entry.loadingModel != nil { return "ButlerLoading" }
+        return entry.activeModel == nil ? "ButlerIdle" : "GPUPipelineMark"
+    }
+
+    private var activity: String {
+        if !entry.connected { return "Offline" }
+        if entry.loadingModel != nil { return "Loading" }
+        return entry.activeModel == nil ? "Idle" : "Running"
+    }
+
+    private var accent: Color { entry.loadingModel != nil ? amber : aqua }
+    private var backdrop: some View {
+        RadialGradient(colors: [Color(red: 0.12, green: 0.25, blue: 0.34), ink],
+                       center: small ? .top : .topLeading, startRadius: 0, endRadius: small ? 155 : 285)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            header
-            if entry.connected {
-                memoryHeading
-                memoryGrid
-                if family == .systemLarge {
-                    queueSection
-                } else {
-                    footer
+        VStack(alignment: .leading, spacing: 0) {
+            if small {
+                VStack(spacing: 4) {
+                    portrait.frame(width: 84, height: 84)
+                    if entry.connected {
+                        memory
+                        HStack(spacing: 4) {
+                            Text(activity).foregroundStyle(accent)
+                            Text("· \(entry.queue.count) queued").foregroundStyle(muted)
+                        }.font(.system(size: 10, weight: .medium)).minimumScaleFactor(0.75)
+                    } else {
+                        Text("Offline").font(.headline)
+                        Text("Start GPU Pipeline").font(.caption).foregroundStyle(muted)
+                    }
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                HStack(spacing: 16) {
+                    portrait.frame(width: 110, height: 110)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("GPU Pipeline").font(.system(size: 14, weight: .bold))
+                        if entry.connected {
+                            memory
+                            HStack(spacing: 5) {
+                                Image(systemName: entry.loadingModel != nil ? "arrow.down.circle" : entry.activeModel != nil ? "waveform" : "checkmark.circle")
+                                Text(activity).fontWeight(.semibold)
+                                Text("· \(entry.queue.count) queued").foregroundStyle(muted)
+                            }.foregroundStyle(accent).font(.system(size: 12)).minimumScaleFactor(0.8)
+                            Text(entry.loadingModel ?? entry.activeModel ?? "Ready for work")
+                                .font(.caption).foregroundStyle(muted).truncationMode(.middle)
+                        } else {
+                            Text("Offline").font(.title2.bold())
+                            Text(entry.connectionError ?? "Start GPU Pipeline to view activity.")
+                                .font(.caption).foregroundStyle(muted).lineLimit(3)
+                        }
+                    }.frame(maxWidth: .infinity, alignment: .leading)
+                }.frame(maxHeight: .infinity)
+                if large && entry.connected { queue }
+            }
+        }
+        .lineLimit(1)
+        .foregroundStyle(.white)
+        .padding(small ? 9 : 17)
+        .containerBackground(for: .widget) { backdrop }
+    }
+
+    private var memory: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
+            Text(gib(entry.usedBytes)).font(.system(size: small ? 19 : 28, weight: .bold, design: .rounded))
+            Text(entry.budgetBytes > 0 ? "/ " + gib(entry.budgetBytes) + " GiB" : "GiB used")
+                .font(.system(size: small ? 12 : 14, weight: .medium, design: .rounded)).foregroundStyle(muted)
+        }
+        .minimumScaleFactor(0.65).monospacedDigit()
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Estimated GPU memory")
+        .accessibilityValue(gib(entry.usedBytes) + " GiB used" + (entry.budgetBytes > 0 ? " of " + gib(entry.budgetBytes) : ", no limit"))
+    }
+
+    private var portrait: some View {
+        ZStack {
+            Circle().fill(ink.opacity(0.72))
+            Circle().strokeBorder(.white.opacity(0.16), lineWidth: small ? 5 : 6)
+            if entry.connected && entry.budgetBytes > 0 {
+                ForEach(names, id: \.self) { name in
+                    allocation(name)
                 }
-            } else {
-                offlineState
             }
-            Spacer(minLength: 0)
-        }
-        .padding(family == .systemSmall ? 12 : 14)
-        .containerBackground(Color(red: 23.0 / 255, green: 35.0 / 255, blue: 59.0 / 255), for: .widget)
+            Image(face).resizable().scaledToFit().padding(small ? 11 : 14)
+                .saturation(entry.connected ? 1 : 0.15)
+        }.accessibilityHidden(true)
     }
 
-    private var header: some View {
-        HStack(spacing: 6) {
-            Image("GPUPipelineMark").resizable().frame(width: 15, height: 15)
-            Text("GPU PIPELINE").font(.system(size: 10, weight: .bold, design: .monospaced)).tracking(1.2).foregroundStyle(.white.opacity(0.72))
-            Spacer()
-            Circle().fill(entry.connected ? .green : .orange).frame(width: 6, height: 6)
-        }
+    private func allocation(_ name: String) -> some View {
+        let total = CGFloat(max(1, entry.budgetBytes))
+        let prefix = names.prefix { $0 != name }.reduce(0) { $0 + (entry.model($1)?.memory_bytes ?? 0) }
+        let start = min(1, CGFloat(prefix) / total)
+        let end = min(1, start + CGFloat(entry.model(name)?.memory_bytes ?? 0) / total)
+        let width: CGFloat = small ? 5 : 6
+        return Circle().inset(by: width / 2).trim(from: start, to: max(start, end))
+            .stroke(tint(name), lineWidth: width)
+            .rotationEffect(.degrees(-90))
+            .phaseAnimator([false, true]) { view, phase in
+                view.opacity(entry.loadingModel == name && phase ? 0.5 : 1)
+            } animation: { _ in .easeInOut(duration: 0.75) }
     }
 
-    private var memoryHeading: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text("GPU MEMORY").font(.system(size: 9, weight: .bold, design: .monospaced)).tracking(1).foregroundStyle(.white.opacity(0.42))
-            Spacer()
-            Text("\(gb(entry.usedBytes)) / \(gb(entry.budgetBytes)) GB")
-                .font(.system(size: 11, weight: .semibold, design: .monospaced)).foregroundStyle(.white.opacity(0.88))
-        }
-    }
-
-    private var memoryGrid: some View {
-        let columns = Array(repeating: GridItem(.flexible(), spacing: 3), count: gridColumns)
-        return LazyVGrid(columns: columns, spacing: 3) {
-            ForEach(blocks) { block in
-                memoryCell(block)
-            }
-        }
-    }
-
-    private func memoryCell(_ block: MemoryBlock) -> some View {
-        let tint: Color = block.model.map { color(for: $0) } ?? .green
-        let opacity: Double = block.model == nil ? 0.17 : (block.loading ? 0.55 : 0.88)
-        let border: Color = tint.opacity(block.model == nil ? 0.3 : 0.8)
-        let glow: Color = block.active ? tint.opacity(0.8) : .clear
-        let state = block.loading ? "loading" : (block.active ? "inferencing" : "loaded")
-        let label = block.model.map { $0 + ", " + state } ?? "Free GPU memory"
-        let shape = RoundedRectangle(cornerRadius: 3)
-        return shape.fill(tint.opacity(opacity))
-            .overlay(shape.stroke(border, lineWidth: 0.7))
-            .shadow(color: glow, radius: block.active ? 6 : 0)
-            .phaseAnimator([false, true]) { content, phase in
-                content.opacity(block.loading && phase ? 0.38 : 1)
-            } animation: { _ in .easeInOut(duration: 0.6) }
-            .frame(height: blockHeight)
-            .accessibilityLabel(Text(label))
-    }
-
-    private var footer: some View {
-        HStack(spacing: 6) {
-            if let model = entry.loadingModel {
-                Label("Loading \(model)", systemImage: "arrow.down.to.line")
-                    .foregroundStyle(color(for: model))
-            } else if let model = entry.activeModel {
-                Label(model, systemImage: "waveform")
-                    .foregroundStyle(color(for: model))
-            } else {
-                Label("Idle", systemImage: "checkmark.circle")
-                    .foregroundStyle(.green)
-            }
-            Spacer(minLength: 3)
-            Text("\(entry.queue.count) QUEUED").foregroundStyle(.white.opacity(0.42))
-        }
-        .font(.system(size: 9, weight: .medium, design: .monospaced)).lineLimit(1).minimumScaleFactor(0.7)
-    }
-
-    private var queueSection: some View {
-        VStack(alignment: .leading, spacing: 5) {
+    private var queue: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Rectangle().fill(.white.opacity(0.15)).frame(height: 1).padding(.vertical, 13)
             HStack {
-                Text("JOB QUEUE").font(.system(size: 9, weight: .bold, design: .monospaced)).tracking(1).foregroundStyle(.white.opacity(0.42))
+                Text("JOB QUEUE")
                 Spacer()
-                Text("\(entry.queue.count) WAITING").font(.system(size: 8, weight: .bold, design: .monospaced)).foregroundStyle(.white.opacity(0.35))
+                Text(entry.date, style: .time)
+                if entry.queue.count > 3 { Text("+\(entry.queue.count - 3) more") }
+            }.font(.system(size: 10, weight: .semibold, design: .monospaced)).tracking(1).foregroundStyle(muted)
+            if entry.queue.isEmpty {
+                Text("No jobs waiting").font(.callout).foregroundStyle(muted).padding(.top, 16)
             }
-            if let loading = entry.loadingModel {
-                queueRow(model: loading, detail: "Loading into memory", loading: true)
-            } else if let active = entry.activeModel {
-                queueRow(model: active, detail: "Running inference", loading: false)
+            ForEach(Array(entry.queue.prefix(3).enumerated()), id: \.element.id) { index, item in
+                HStack(spacing: 10) {
+                    Text(String(format: "%02d", index + 1)).font(.system(size: 12, weight: .bold, design: .monospaced)).foregroundStyle(aqua)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.model).font(.system(size: 13, weight: .medium)).truncationMode(.middle)
+                        Text(String(item.id.prefix(8))).font(.system(size: 10, design: .monospaced)).foregroundStyle(muted)
+                    }
+                    Spacer(minLength: 2)
+                    if let model = entry.model(item.model) {
+                        Text(gib(model.memory_bytes) + " GiB").font(.system(size: 11, design: .monospaced)).foregroundStyle(muted).fixedSize()
+                    }
+                }.frame(height: 42)
             }
-            ForEach(entry.queue.prefix(3)) { item in
-                queueRow(model: item.model, detail: "Request \(item.id.prefix(7))", loading: false)
-            }
-            if entry.queue.isEmpty && entry.activeModel == nil && entry.loadingModel == nil {
-                Text("Queue is clear").font(.system(size: 10)).foregroundStyle(.white.opacity(0.38)).padding(.top, 2)
-            }
-        }
-    }
-
-    private func queueRow(model: String, detail: String, loading: Bool) -> some View {
-        HStack(spacing: 6) {
-            let count = max(1, Int(ceil(Double(entry.model(model)?.memory_bytes ?? gib) / Double(gib))))
-            HStack(spacing: 2) {
-                ForEach(0..<min(6, count), id: \.self) { index in
-                    RoundedRectangle(cornerRadius: 2).fill(color(for: model).opacity(0.78))
-                        .frame(width: 7, height: 7)
-                        .phaseAnimator([false, true]) { cube, phase in
-                            cube.offset(x: loading && phase ? 12 + CGFloat(index % 3) * 2 : 0)
-                                .opacity(loading && phase ? 0.35 : 0.85)
-                        } animation: { _ in .easeInOut(duration: 0.7) }
-                        .accessibilityHidden(true)
-                }
-                if count > 6 { Text("+\(count - 6)").font(.system(size: 7, design: .monospaced)).foregroundStyle(.white.opacity(0.5)) }
-            }
-            VStack(alignment: .leading, spacing: 1) {
-                Text(model).font(.system(size: 9, weight: .semibold)).lineLimit(1)
-                Text(detail).font(.system(size: 7, design: .monospaced)).foregroundStyle(.white.opacity(0.42)).lineLimit(1)
-            }
-            Spacer(minLength: 0)
-            if loading { Image(systemName: "arrow.right").font(.system(size: 8, weight: .bold)).foregroundStyle(color(for: model)) }
-        }
-        .padding(.horizontal, 7).padding(.vertical, 5)
-        .background(loading ? color(for: model).opacity(0.10) : .white.opacity(0.035), in: RoundedRectangle(cornerRadius: 6))
-    }
-
-    private var offlineState: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text("GPU Pipeline offline").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
-            Text(entry.connectionError ?? "Start the service to see memory and jobs.")
-                .font(.system(size: 8, design: .monospaced)).foregroundStyle(.white.opacity(0.48)).lineLimit(3)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-    }
-
-    private var gridColumns: Int {
-        switch family { case .systemSmall: 7; case .systemMedium: 16; default: 16 }
-    }
-    private var blockHeight: CGFloat { family == .systemSmall ? 11 : (family == .systemMedium ? 11 : 12) }
-    private func gb(_ value: Int) -> String { String(format: "%.1f", Double(value) / Double(gib)) }
-
-    private func color(for name: String) -> Color {
-        let palette: [Color] = [Color(red: 0.19, green: 0.66, blue: 0.98), Color(red: 0.67, green: 0.42, blue: 0.98), Color(red: 0.98, green: 0.38, blue: 0.34), Color(red: 0.98, green: 0.64, blue: 0.2), Color(red: 0.21, green: 0.81, blue: 0.64)]
-        let hash = name.unicodeScalars.reduce(0) { ($0 &* 31) &+ Int($1.value) }
-        return palette[abs(hash % palette.count)]
+        }.padding(.top, 4).frame(height: 175, alignment: .top)
     }
 }
 
@@ -268,6 +246,7 @@ private struct GPUPipelineWidget: Widget {
         }
         .configurationDisplayName("GPU Pipeline")
         .description("GPU memory, loaded models, inference activity, and queued jobs.")
+        .contentMarginsDisabled()
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }

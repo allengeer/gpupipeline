@@ -2,13 +2,13 @@
 
 On macOS 14 or later, sign in and double-click **GPU-Pipeline-macos-arm64.pkg**. The installer requires administrator approval. The updated v0.3.1 installer is signed by Lone Star Observatories LLC and notarized by Apple. Users of the original unsigned v0.3.1 should quit the menu-bar app and reinstall manually. The new bundle ID may require adding the widget again.
 
-The installer puts GPUPipelineDesktop in Applications and the installer files in `/Library/Application Support/GPU Pipeline Installer`. It installs private Python 3.12, the scheduler and a read-only widget bridge for the signed-in user. It checks live status over 127.0.0.1 port 43827 and opens the cube menu-bar app. All three start at login. Only one account can use the port at a time. Other local processes can read status, including model paths.
+The installer puts GPUPipelineDesktop in Applications and the installer files in `/Library/Application Support/GPU Pipeline Installer`. It installs private Python 3.12, the scheduler and a read-only widget bridge for the signed-in user. It checks live status over 127.0.0.1 port 43827 and opens the GPU Pipeline menu-bar app. All three start at login. Only one account can use the port at a time. Other local processes can read status, including model paths.
 
 Control-click the desktop, choose **Edit Widgets**, search for **GPU Pipeline**, and select a size. macOS controls placement and refresh. The alternative ZIP includes a per-user `./install.sh` and installs the app in ~/Applications.
 
 ## Updates
 
-Starting with 0.3.1, the cube menu checks GitHub Releases at launch and daily while running. Checks include prereleases with a matching arm64 installer. Download Update opens your browser. Quit the cube app and open the downloaded package to complete installation. Remind Me Later defers the alert until the next daily check. Skip This Version hides that release from automatic checks. Check for Updates… ignores skips. Turn off Check Automatically to disable periodic checks. Failed automatic checks retry hourly.
+Starting with 0.3.1, the GPU Pipeline menu checks GitHub Releases at launch and daily while running. Checks include prereleases with a matching arm64 installer. Download Update opens your browser. Quit the GPU Pipeline app and open the downloaded package to complete installation. Remind Me Later defers the alert until the next daily check. Skip This Version hides that release from automatic checks. Check for Updates… ignores skips. Turn off Check Automatically to disable periodic checks. Failed automatic checks retry hourly.
 
 ## Models
 
@@ -42,7 +42,7 @@ The service compares FIFO with pulling one of the next 16 requests forward, simu
 
 ## Stop and unregister
 
-Run `"/Library/Application Support/GPU Pipeline Installer/uninstall.sh"` as the installing user, quit the cube menu app and remove the desktop widget. This preserves the applications, Python environments, logs, models and catalog. For the ZIP use its uninstall.sh.
+Run `"/Library/Application Support/GPU Pipeline Installer/uninstall.sh"` as the installing user, quit the GPU Pipeline menu app and remove the desktop widget. This preserves the applications, Python environments, logs, models and catalog. For the ZIP use its uninstall.sh.
 
 ## Build and release
 

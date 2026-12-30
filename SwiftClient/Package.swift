@@ -10,7 +10,7 @@ let package = Package(
     ],
     targets: [
         .target(name: "GPUPipelineClient"),
-        .executableTarget(name: "GPUPipelineMonitor", dependencies: ["GPUPipelineClient"]),
+        .executableTarget(name: "GPUPipelineMonitor", dependencies: ["GPUPipelineClient"], resources: [.process("Resources")]),
         .executableTarget(name: "ClientExample", dependencies: ["GPUPipelineClient"])
     ]
 )

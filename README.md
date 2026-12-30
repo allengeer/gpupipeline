@@ -2,6 +2,8 @@
 
 GPU Pipeline is a per-user local inference service for multiple client applications. Clients connect over a permission-restricted Unix domain socket. The service owns model process lifecycle and serializes inference on the shared Apple Silicon GPU.
 
+![GPU Pipeline app icon and sample widgets](gpupipeline-brand-sheet.png)
+
 ## Current implementation
 
 - `llama.cpp` models are started with `llama-server`, Metal layers enabled by the configured GPU-layer count, and a private loopback API key.
@@ -111,7 +113,7 @@ Swift clients can use the package in [`SwiftClient/`](SwiftClient/). `InferenceC
 
 The Swift package includes a compact macOS monitor preview. Start the service, then run `cd SwiftClient && swift run GPUPipelineMonitor`.
 
-For a real desktop widget, open [`SwiftClient/GPUPipelineDesktop.xcodeproj`](SwiftClient/GPUPipelineDesktop.xcodeproj) in Xcode and run the `GPUPipelineDesktop` scheme. The app adds a menu-bar status item and embeds the WidgetKit extension. Then right-click the desktop, choose **Edit Widgets**, and add **GPU Pipeline**. The small and medium widgets show per-GiB memory blocks and current inference or queue count. The large widget also lists queued jobs as model-sized cubes. Loading blocks flash and the queue cubes slide toward the memory grid. WidgetKit controls refresh timing, so updates may arrive less often than the one-minute requested timeline. Memory values are configured model estimates and the service budget, not live Metal allocation measurements.
+For a real desktop widget, open [`SwiftClient/GPUPipelineDesktop.xcodeproj`](SwiftClient/GPUPipelineDesktop.xcodeproj) in Xcode and run the `GPUPipelineDesktop` scheme. The app adds a menu-bar status item and embeds the WidgetKit extension. Then right-click the desktop, choose **Edit Widgets**, and add **GPU Pipeline**. The widgets show estimated memory usage as a ring around the GPU butler, plus the current activity and number of waiting jobs. The large widget lists up to three waiting jobs with model names, request IDs and estimated sizes. WidgetKit controls refresh timing, so updates may arrive less often than the one-minute requested timeline. Memory values are configured model estimates and the service budget, not live Metal allocation measurements.
 
 The sandboxed widget cannot connect directly to the service's Unix socket. The installer starts the read-only loopback status bridge automatically. It listens only on `127.0.0.1:43827`, accepts status requests only, and leaves the existing Unix socket and service process untouched.
 
@@ -121,7 +123,7 @@ See the [model catalog](docs/models/README.md) for per-alias input, platform/fra
 
 ## Scope and next steps
 
-Version 0.3.1 adds daily GitHub update prompts in the cube menu and installs and restarts a per-user launchd agent through `./install.sh`. It does not yet stream partial tokens, cancel jobs, persist history across service restarts, inspect live memory pressure, or guarantee that model file size equals runtime allocation. Client adoption guidance for LLM Studio and World Studio is in [`docs/app-adoption.md`](docs/app-adoption.md).
+Version 0.3.1 adds daily GitHub update prompts in the GPU Pipeline menu and installs and restarts a per-user launchd agent through `./install.sh`. It does not yet stream partial tokens, cancel jobs, persist history across service restarts, inspect live memory pressure, or guarantee that model file size equals runtime allocation. Client adoption guidance for LLM Studio and World Studio is in [`docs/app-adoption.md`](docs/app-adoption.md).
 
 ### FLUX.2 Klein image generation
 

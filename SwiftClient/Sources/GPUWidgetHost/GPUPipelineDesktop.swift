@@ -78,18 +78,19 @@ struct GPUPipelineDesktopApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            Button("Refresh desktop widgets") {
+            Button("Refresh desktop widgets", systemImage: "arrow.clockwise") {
                 WidgetCenter.shared.reloadAllTimelines()
             }
             Divider()
-            Button("Check for Updates…") { updates.check(manual: true) }
+            Button("Check for Updates…", systemImage: "arrow.down.circle") { updates.check(manual: true) }
             Toggle("Check Automatically", isOn: $automaticUpdates)
             Divider()
-            Button("Quit GPU Pipeline Widget") { NSApp.terminate(nil) }
+            Button("Quit GPU Pipeline Widget", systemImage: "power") { NSApp.terminate(nil) }
         } label: {
-            Image(systemName: "cube.fill")
-                .font(.system(size: 15, weight: .medium))
-                .symbolRenderingMode(.monochrome)
+            Image("GPUPipelineMark")
+                .renderingMode(.template)
+                .resizable()
+                .frame(width: 18, height: 18)
                 .help("GPU Pipeline")
         }
         .menuBarExtraStyle(.menu)

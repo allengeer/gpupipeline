@@ -1,4 +1,5 @@
 {
-  "images" : [ { "filename" : "gpupipeline-mark.png", "idiom" : "universal" } ],
-  "info" : { "author" : "xcode", "version" : 1 }
+  "images": [{"filename":"gpupipeline-mark.png","idiom":"universal","scale":"2x"}],
+  "properties": {"template-rendering-intent":"template"},
+  "info": {"author":"xcode","version":1}
 }
