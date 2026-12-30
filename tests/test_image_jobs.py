@@ -53,3 +53,17 @@ class ImageJobs(unittest.TestCase):
                     good.replace("path = a", "path = b")):
             with self.assertRaises(RuntimeError):
                 image_jobs.verify_application(bad, expected)
+
+    def test_resolved_loader_path_and_execution_weight(self):
+        link = self.home / "adapter000.safetensors"
+        link.symlink_to(self.source)
+        expected = {str(link): {"id": "a", "strength": 0.4}}
+        evidence = (f'loras: "{{"{link}": "0.4"}}"\n'
+                    f'lora_0 = load_lora("{link}")\n'
+                    'model_0 = apply_lora(base_model, lora_0, weight = 0.40000000596, mode = "forward")\n'
+                    f'(224 / 224) LoRA tensors have been applied, lora_file_path = {self.source} --- lora.hpp:1168')
+        image_jobs.verify_application(evidence, expected)
+        for mismatch in (evidence.replace("weight = 0.4", "weight = 0.7"),
+                         evidence.replace(str(self.source), str(self.model))):
+            with self.assertRaises(RuntimeError):
+                image_jobs.verify_application(mismatch, expected)

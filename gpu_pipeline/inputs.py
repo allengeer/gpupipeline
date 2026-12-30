@@ -18,8 +18,12 @@ def constraints(model) -> dict[str, Any]:
                               "embedding", "rerank", "ltx-encoder"}
     required = task in {"image-generation", "controlled-generation"}
     minimum, maximum = 0, 0
-    if task == "image-generation" and runtime in {"stable-diffusion.cpp", "mflux", "sd-cli"}:
+    if task == "image-generation" and runtime in {"stable-diffusion.cpp", "mflux"}:
         maximum = None
+    elif task == "image-generation" and runtime == "sd-cli":
+        from .loras import supported
+        if supported(model):
+            maximum = None
     elif task in {"vision", "video"}:
         minimum = 1
         maximum = 1 if "sam3" in Path(model.path).name.lower() else None

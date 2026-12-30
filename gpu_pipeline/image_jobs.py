@@ -92,11 +92,21 @@ def verify_application(log, expected):
     if set(scales) != set(expected):
         raise RuntimeError("Could not verify selected LoRAs in runtime settings")
     for path, adapter in expected.items():
-        counts = re.findall(r"\((\d+) / (\d+)\) LoRA tensors have been applied, lora_file_path = "
-                            + re.escape(path) + r"(?=\s|$)", log)
+        # The CLI records the staging link in its settings, but the loader
+        # reports the canonical weight path. Match only those two exact names.
+        names = {path, str(Path(path).resolve())}
+        counts = [(a, b) for a, b, name in re.findall(
+            r"\((\d+) / (\d+)\) LoRA tensors have been applied, lora_file_path = (.+?)(?: --- lora\.hpp:\d+)?$",
+            log, re.M) if name in names]
+        if " = apply_lora(" in log:
+            binding = re.search(r'(\w+) = load_lora\("' + re.escape(path) + r'"\)', log)
+            weight = binding and re.search(r'= apply_lora\([^,]+, ' + re.escape(binding[1])
+                                            + r', weight = ([^,]+),', log)
+            if not weight or not math.isclose(float(weight[1]), adapter["strength"], rel_tol=1e-5):
+                raise RuntimeError(f"Execution weight mismatch for LoRA {adapter['id']}")
         if (not counts or any(a != b or not int(a) for a, b in counts)
                 or not math.isclose(float(scales[path]), adapter["strength"], rel_tol=1e-5)
-                or any(path in line and "incompatible LoRA tensors" in line for line in log.splitlines())):
+                or any("incompatible LoRA tensors" in line for line in log.splitlines())):
             raise RuntimeError(f"LoRA {adapter['id']} was not fully applied at the requested strength")
 
 

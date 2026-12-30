@@ -264,6 +264,8 @@ class ChainTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(constraints(model)["accepts_reference_images"])
         with self.assertRaisesRegex(ValueError, "at most 0"):
             resolve_inputs(model, {"prompt": "p", "image": "/not-used"})
+        klein = RuntimeModel("style", "sd-cli", "flux-2-klein-9b.gguf", 50, task="image-generation")
+        self.assertTrue(constraints(klein)["accepts_reference_images"])
         model = RuntimeModel("edit", "mflux", "", 50, task="image-generation")
         self.assertTrue(constraints(model)["accepts_reference_images"])
         with self.assertRaisesRegex(ValueError, "multiple of 16"):

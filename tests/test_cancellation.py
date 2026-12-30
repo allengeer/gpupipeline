@@ -16,7 +16,7 @@ from gpu_pipeline.runtimes import LocalRuntimeBackend, RuntimeModel, WorkerShutd
 
 class WorkerCancellationTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
+        tmp = tempfile.TemporaryDirectory(dir="/tmp")
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
         self.model = self.root / "model"
@@ -60,8 +60,10 @@ class WorkerCancellationTests(unittest.IsolatedAsyncioTestCase):
 
     def executable(self, *, stubborn=False):
         # Use a short shebang even when the test runner is in a long virtualenv path.
+        interpreter = self.root / "python"
+        interpreter.symlink_to(sys.executable)
         self.worker.write_text(
-            f"#!{sys.executable}\n"
+            f"#!{interpreter}\n"
             "import os, signal, time\n"
             + ("signal.signal(signal.SIGTERM, signal.SIG_IGN)\n" if stubborn else "")
             + f"open({str(self.started)!r}, 'w').close()\n"
