@@ -5,7 +5,7 @@
 <a href="https://github.com/allengeer/gpupipeline/wiki/Mixed-Queue-Experiment">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/benchmarks/queue-banner-dark.png">
-    <img width="100%" src="docs/benchmarks/queue-banner.png" alt="The GPU Butler groups matching jobs. Six alternating blue and gold cubes have five pauses between them. Running blue jobs 1, 3 and 5 together, then gold jobs 2, 4 and 6, leaves just one pause between groups.">
+    <img width="100%" src="docs/benchmarks/queue-banner.png" alt="GPU Pipeline groups matching jobs. Six alternating blue and gold cubes have five pauses between them. Running blue jobs 1, 3 and 5 together, then gold jobs 2, 4 and 6, leaves just one pause between groups.">
   </picture>
 </a>
 
