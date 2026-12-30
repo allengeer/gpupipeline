@@ -32,12 +32,31 @@ public indirect enum PipelineJSONValue: Decodable, Sendable {
     }
 }
 
+public struct ChainStepProgress: Decodable, Sendable {
+    public let name: String
+    public let model: String
+    public let status: String
+    public let result: InferenceResult?
+}
+
+public struct JobProgress: Decodable, Sendable {
+    public let request_id: String
+    public let status: String
+    public let model: String?
+    public let result: InferenceResult?
+    public let steps: [ChainStepProgress]?
+    public var chainSteps: [ChainStepProgress]? { result?.steps ?? steps }
+}
+
 public struct InferenceResult: Decodable, Sendable {
     public let request_id: String
     public let status: String
     public let output: String?
     public let outputPayload: PipelineJSONValue?
     public let error: String?
+    public let error_code: String?
+    public let retryable: Bool?
+    public let steps: [ChainStepProgress]?
     public let model: String?
     public let input_tokens: Int?
     public let output_tokens: Int?
@@ -51,6 +70,7 @@ public struct InferenceResult: Decodable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case request_id, status, output, error, model, input_tokens, output_tokens
+        case error_code, retryable, steps
         case total_tokens, token_count_source, queued_seconds, model_load_seconds
         case inference_seconds, execution_seconds, total_seconds
     }
@@ -61,6 +81,9 @@ public struct InferenceResult: Decodable, Sendable {
         status = try values.decode(String.self, forKey: .status)
         outputPayload = try? values.decode(PipelineJSONValue.self, forKey: .output)
         output = outputPayload?.stringValue
+        steps = try values.decodeIfPresent([ChainStepProgress].self, forKey: .steps)
+        retryable = try values.decodeIfPresent(Bool.self, forKey: .retryable)
+        error_code = try values.decodeIfPresent(String.self, forKey: .error_code)
         error = try values.decodeIfPresent(String.self, forKey: .error)
         model = try values.decodeIfPresent(String.self, forKey: .model)
         input_tokens = try values.decodeIfPresent(Int.self, forKey: .input_tokens)
@@ -75,6 +98,16 @@ public struct InferenceResult: Decodable, Sendable {
     }
 }
 
+public struct ModelInputConstraints: Decodable, Sendable {
+    public let accepts_prompt: Bool
+    public let requires_prompt: Bool
+    public let accepts_reference_images: Bool
+    public let accepts_inline_images: Bool
+    public let min_images: Int
+    public let max_images: Int?
+    public let max_reference_bytes: Int?
+}
+
 public struct ModelInfo: Decodable, Sendable {
     public let name: String
     public let runtime: String
@@ -83,6 +116,7 @@ public struct ModelInfo: Decodable, Sendable {
     public let context_size: Int
     public let task: String?
     public let modalities: [String]?
+    public let input_constraints: ModelInputConstraints?
 }
 
 public enum PipelineClientError: Error, LocalizedError {
@@ -180,14 +214,28 @@ public struct InferenceClient: Sendable {
         priority: Int = 0,
         requestID: String = UUID().uuidString
     ) async throws -> JobHandle {
+        try await start(["op": "submit", "model": model, "context": context],
+                        priority: priority, requestID: requestID)
+    }
+
+    public func submitChain(steps: [[String: Any]], priority: Int = 0,
+                            requestID: String = UUID().uuidString) async throws -> JobHandle {
+        try await start(["op": "submit_chain", "version": 1, "steps": steps],
+                        priority: priority, requestID: requestID)
+    }
+
+    private func start(_ fields: [String: Any], priority: Int, requestID: String) async throws -> JobHandle {
         let path = socketPath
         let name = clientName
         return try await Task.detached {
             let fd = try Self.connect(path: path)
             var keepConnection = false
             defer { if !keepConnection { close(fd) } }
-            try Self.send(["op": "submit", "model": model, "context": context,
-                           "priority": priority, "request_id": requestID, "client": name], fd: fd)
+            var message = fields
+            message["priority"] = priority
+            message["client"] = name
+            message["request_id"] = requestID
+            try Self.send(message, fd: fd)
             var buffered = Data()
             let accepted = try Self.readObject(fd: fd, buffered: &buffered)
             if let error = accepted["error"] as? String { throw PipelineClientError.service(error) }
@@ -200,17 +248,26 @@ public struct InferenceClient: Sendable {
     }
 
     public func get(requestID: String, wait: Bool = false) async throws -> InferenceResult? {
+        try await query(wait ? "wait" : "get", requestID: requestID).result
+    }
+
+    public func progress(requestID: String) async throws -> JobProgress {
+        try await query("get", requestID: requestID)
+    }
+
+    public func cancel(requestID: String) async throws -> InferenceResult {
+        guard let result = try await query("cancel", requestID: requestID).result else {
+            throw PipelineClientError.invalidResponse("Missing cancellation result")
+        }
+        return result
+    }
+
+    private func query(_ op: String, requestID: String) async throws -> JobProgress {
         let path = socketPath
         return try await Task.detached {
-            let fd = try Self.connect(path: path)
-            defer { close(fd) }
-            try Self.send(["op": wait ? "wait" : "get", "request_id": requestID], fd: fd)
-            var buffered = Data()
-            let object = try Self.readObject(fd: fd, buffered: &buffered)
-            if let error = object["error"] as? String { throw PipelineClientError.service(error) }
-            guard let result = object["result"], !(result is NSNull) else { return nil }
-            let data = try JSONSerialization.data(withJSONObject: result)
-            return try JSONDecoder().decode(InferenceResult.self, from: data)
+            let response = try Self.call(["op": op, "request_id": requestID], path: path)
+            let data = try JSONSerialization.data(withJSONObject: response)
+            return try JSONDecoder().decode(JobProgress.self, from: data)
         }.value
     }
 
@@ -243,7 +300,9 @@ public struct InferenceClient: Sendable {
         defer { Darwin.close(fd) }
         try send(object, fd: fd)
         var buffered = Data()
-        return try readObject(fd: fd, buffered: &buffered)
+        let response = try readObject(fd: fd, buffered: &buffered)
+        if let error = response["error"] as? String { throw PipelineClientError.service(error) }
+        return response
     }
 
     private static func connect(port: UInt16) throws -> Int32 {
@@ -334,4 +393,33 @@ public struct InferenceClient: Sendable {
         }
         throw PipelineClientError.invalidResponse("response exceeded 16 MiB")
     }
+}
+
+/// Optional service readings. A missing utilization reading is distinct from an idle GPU.
+public struct PipelineMetrics: Sendable {
+    public enum Pressure: String, Sendable {
+        case normal, warning, critical, unknown
+    }
+
+    public let gpuUtilizationPercent: Double?
+    public let memoryPressure: Pressure
+    public let estimatedModelBytes: Int?
+    public let sampledAt: Date?
+    public let loadsPaused: Bool
+    public let pauseReason: String?
+
+    public init(status: [String: Any]) {
+        gpuUtilizationPercent = (status["gpu_utilization_percent"] as? Double)
+            .flatMap { (0...100).contains($0) ? $0 : nil }
+        memoryPressure = Pressure(rawValue: status["memory_pressure"] as? String ?? "") ?? .unknown
+        estimatedModelBytes = (status["estimated_model_bytes"] as? Int).flatMap { $0 >= 0 ? $0 : nil }
+        sampledAt = (status["metrics_timestamp"] as? Double).flatMap {
+            $0.isFinite && $0 > 0 ? Date(timeIntervalSince1970: $0) : nil
+        }
+        loadsPaused = status["loads_paused"] as? Bool ?? false
+        pauseReason = status["pause_reason"] as? String
+    }
+
+    /// WidgetKit may miss the requested one-minute refresh. Mark readings stale after two.
+    public var staleAt: Date? { sampledAt?.addingTimeInterval(120) }
 }

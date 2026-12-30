@@ -11,6 +11,14 @@ from pathlib import Path
 from typing import Any
 
 
+def _generate(model, supports_edit, paths, **options):
+    if paths:
+        if not supports_edit:
+            raise ValueError("This MFlux installation lacks Flux2KleinEdit. Use flux2-klein-gguf or update MFlux.")
+        options["image_paths"] = paths
+    return model.generate_image(**options)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--model-dir", required=True)
@@ -31,7 +39,12 @@ def main() -> None:
         config_factory = variant_configs[args.variant]
     except KeyError as exc:
         raise ValueError(f"Unsupported MFlux FLUX.2 Klein variant {args.variant!r}") from exc
-    model = Flux2Klein(model_config=config_factory(), model_path=args.model_dir, quantize=args.quantize)
+    # The edit variant shares the initializer and also accepts prompt-only jobs.
+    try:
+        from mflux.models.flux2.variants.edit.flux2_klein_edit import Flux2KleinEdit
+    except ImportError:
+        Flux2KleinEdit = None
+    model = (Flux2KleinEdit or Flux2Klein)(model_config=config_factory(), model_path=args.model_dir, quantize=args.quantize)
     output_dir = Path.home() / "Library" / "Application Support" / "GPU Pipeline" / "generated-images"
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -82,7 +95,9 @@ def main() -> None:
                 if not 1.0 <= guidance <= 10.0:
                     raise ValueError("guidance must be between 1.0 and 10.0")
 
-                generated = model.generate_image(
+                paths = body.get("image_paths", [])
+                generated = _generate(
+                    model, Flux2KleinEdit is not None, paths,
                     seed=seed,
                     prompt=prompt,
                     num_inference_steps=steps,
@@ -100,6 +115,7 @@ def main() -> None:
                     "width": width,
                     "height": height,
                     "seed": seed,
+                    "reference_count": len(paths),
                     "steps": steps,
                     "generation_seconds": elapsed,
                 }})

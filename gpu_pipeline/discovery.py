@@ -1,0 +1,284 @@
+"""Offline catalog discovery. Inspect metadata and file sizes, never tensors."""
+
+from __future__ import annotations
+
+from collections import Counter
+import json
+import os
+from pathlib import Path
+import re
+import stat
+import struct
+import tempfile
+from typing import Any
+
+from .runtimes import RuntimeModel
+
+_METADATA_LIMIT = 4 * 1024 * 1024
+_CORE = {".mlpackage", ".mlmodel", ".mlmodelc"}
+
+
+def _metadata(path: Path) -> dict:
+    if path.is_symlink() or not path.is_file():
+        raise ValueError(f"missing regular {path.name}")
+    with path.open("rb") as file:
+        raw = file.read(_METADATA_LIMIT + 1)
+    if len(raw) > _METADATA_LIMIT:
+        raise ValueError(f"{path.name} metadata too large")
+    value = json.loads(raw)
+    if not isinstance(value, dict):
+        raise ValueError(f"invalid {path.name}")
+    return value
+
+
+def _gguf(path: Path) -> str:
+    """Read leading scalar GGUF metadata, stopping before tokenizer arrays."""
+    values = {}
+    with path.open("rb") as file:
+        def read(n: int) -> bytes:
+            if file.tell() + n > _METADATA_LIMIT:
+                raise ValueError("oversized GGUF metadata")
+            data = file.read(n)
+            if len(data) != n:
+                raise ValueError("truncated GGUF metadata")
+            return data
+
+        def string() -> str:
+            return read(int.from_bytes(read(8), "little")).decode()
+
+        magic, version, tensors, fields = struct.unpack("<4sIQQ", read(24))
+        if magic != b"GGUF" or version not in (2, 3) or not tensors:
+            raise ValueError("invalid or unsupported GGUF header")
+        for _ in range(min(fields, 256)):
+            key = string()
+            kind = int.from_bytes(read(4), "little")
+            if kind == 8:
+                values[key] = string().lower()
+            elif kind == 9 or kind > 12:
+                break
+            else:
+                read((1, 1, 2, 2, 4, 4, 4, 1, 0, 0, 8, 8, 8)[kind])
+
+    arch = values.get("general.architecture")
+    identity = f"{path.stem} {values.get('general.name', '')}".lower()
+    if values.get("general.type", "model") != "model" or arch in {"clip", "t5encoder", "whisper"}:
+        raise ValueError("component or adapter requires a compatible base model")
+    if re.search(r"mmproj|projector|adapter|lora|encoder|diffusion|vae|flux|tts|vocoder|token2wav|\d+-of-\d+", identity):
+        raise ValueError("component or split model requires manual configuration")
+    if not arch:
+        raise ValueError("uncertain GGUF architecture")
+    if "rerank" in identity:
+        return "rerank"
+    if "embed" in identity:
+        return "embedding"
+    if arch not in {"llama", "mistral", "qwen2", "qwen3", "qwen3moe", "gemma", "gemma2", "gemma3",
+                    "phi3", "mixtral", "deepseek2", "gptoss", "gpt-oss", "granite", "starcoder2"}:
+        raise ValueError(f"uncertain task for {arch}")
+    return "chat"
+
+
+def _mlx(path: Path, files: dict[str, int]) -> tuple[str, str, list[str]]:
+    config = _metadata(path / "config.json")
+    if "adapter_config.json" in files or "adapter_type" in config:
+        raise ValueError("adapter requires a compatible base model")
+    if not any(name.endswith(".safetensors") and size for name, size in files.items()):
+        raise ValueError("missing model weights")
+    if "model.safetensors.index.json" in files:
+        index = _metadata(path / "model.safetensors.index.json")
+        shards = index.get("weight_map")
+        if not isinstance(shards, dict) or not shards or any(
+            not isinstance(name, str) or not files.get(name) for name in shards.values()
+        ):
+            raise ValueError("missing or invalid weight shards")
+    elif any(re.search(r"\d+-of-\d+\.safetensors$", name) for name in files):
+        raise ValueError("split weights need a model.safetensors.index.json")
+    if not (files.get("tokenizer.json") or files.get("tokenizer.model")):
+        raise ValueError("missing tokenizer.json or tokenizer.model")
+    if not config.get("model_type"):
+        raise ValueError("missing model_type")
+    architectures = config.get("architectures", [])
+    if config["model_type"] == "gemma4_unified" and "ltx" in path.name.lower():
+        return "mlx", "ltx-encoder", ["text"]
+    if "vision_config" in config:
+        if not files.get("preprocessor_config.json") and not files.get("processor_config.json"):
+            raise ValueError("missing vision processor configuration")
+        return "mlx-vlm", "vision", ["text", "image"]
+    if not isinstance(architectures, list) or not any(
+        str(a).endswith("ForCausalLM") for a in architectures
+    ):
+        raise ValueError("uncertain MLX task or architecture")
+    return "mlx", "chat", ["text"]
+
+
+def _coreml(path: Path, files: dict[str, int]) -> str:
+    if path.suffix.lower() == ".mlmodelc":
+        raise ValueError("compiled Core ML bundle requires manual runtime selection")
+    if path.suffix.lower() == ".mlpackage":
+        manifest = _metadata(path / "Manifest.json")
+        entries = manifest.get("itemInfoEntries")
+        root = manifest.get("rootModelIdentifier")
+        if not isinstance(entries, dict) or not isinstance(root, str) or root not in entries:
+            raise ValueError("missing Core ML root model")
+        for item in entries.values():
+            relative = item.get("path") if isinstance(item, dict) else None
+            if not isinstance(relative, str) or not any(
+                size and (name == f"Data/{relative}" or name.startswith(f"Data/{relative}/"))
+                for name, size in files.items()
+            ):
+                raise ValueError(f"missing Core ML component {relative}")
+    if path.name == "sharp.mlpackage":
+        return "3d-reconstruction"
+    if "depth" in path.stem.lower():
+        return "depth-estimation"
+    raise ValueError("uncertain Core ML task, verify image input and output")
+
+
+def _scan(roots: list[Path], models: list[dict]) -> tuple[list[dict], dict]:
+    """Return preview rows and file identities used to detect stale previews."""
+    rows: dict[Path, dict[str, Any]] = {}
+    identities = {}
+    scanned = set()
+
+    def problem(path: Path, message: str) -> None:
+        rows[path] = dict(path=str(path), status="review", reason=message)
+
+    def inspect(path: Path, files: list[Path], runtime: str) -> None:
+        alias = re.sub(r"[^\w.-]+", "-", path.stem if runtime != "mlx" else path.name).strip(".-")
+        row = rows[path] = dict(name=alias, path=str(path), runtime=runtime, task="unknown")
+        try:
+            sizes = {}
+            for file in files:
+                info = file.lstat()
+                if not stat.S_ISREG(info.st_mode) or not os.access(file, os.R_OK):
+                    raise ValueError(f"unreadable or non-regular file {file}")
+                identities[file] = info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
+                sizes[str(file.relative_to(path))] = info.st_size
+            total = sum(sizes.values())
+            row["memory_bytes"] = (total * 5 + 3) // 4
+            if not total or not alias:
+                raise ValueError("empty model or alias")
+            if runtime == "llama.cpp":
+                row["task"] = _gguf(path)
+            elif runtime == "coreml":
+                row.update(task=_coreml(path, sizes), modalities=["image"])
+            else:
+                runtime, task, modalities = _mlx(path, sizes)
+                row.update(runtime=runtime, task=task, modalities=modalities)
+            row["status"] = "add"
+        except (OSError, ValueError, RecursionError) as exc:
+            row.update(status="review", reason=str(exc))
+
+    def onerror(exc: OSError) -> None:
+        problem(Path(exc.filename or "."), str(exc))
+
+    for root in roots:
+        root = root.expanduser().absolute()
+        if root.is_symlink() or not root.is_dir():
+            problem(root, "choose a readable folder, not a symlink")
+            continue
+        root = root.resolve()
+        scanned.add(root)
+        for base, dirs, names in os.walk(root, onerror=onerror):
+            folder = Path(base)
+            dirs[:] = sorted(d for d in dirs if not (folder / d).is_symlink())
+            if folder.suffix.lower() in _CORE:
+                dirs.clear()
+                bundle = []
+                for sub, _, components in os.walk(folder, onerror=onerror):
+                    bundle.extend(Path(sub) / name for name in components)
+                inspect(folder, bundle, "coreml")
+                continue
+            files = [folder / name for name in sorted(names) if not (folder / name).is_symlink()]
+            for file in files:
+                if file.suffix.lower() == ".gguf":
+                    inspect(file, [file], "llama.cpp")
+                elif file.suffix.lower() == ".mlmodel":
+                    inspect(file, [file], "coreml")
+            has_weights = any(p.suffix == ".safetensors" or p.name == "model.safetensors.index.json" for p in files)
+            if has_weights or ("config.json" in names and "tokenizer.json" in names):
+                inspect(folder, [p for p in files if p.suffix in {".safetensors", ".json", ".model"}
+                                 and p.is_file()], "mlx")
+
+    known = {Path(m["path"]).expanduser().resolve(): m["name"] for m in models}
+    absent = [p for p in known if not p.exists()]
+    missing = {p.name.casefold(): p for p in absent}
+    for path in absent:
+        if any(path.is_relative_to(root) for root in scanned):
+            problem(path, "catalog path missing or moved, existing entry retained")
+            rows[path]["name"] = known[path]
+    aliases = {m["name"].casefold() for m in models}
+    counts = Counter(row["name"].casefold() for p, row in rows.items()
+                     if row["status"] == "add" and p not in known)
+    for path, row in rows.items():
+        if path in known and row["status"] == "add":
+            row.update(status="existing", name=known[path])
+        elif path not in known and path.name.casefold() in missing:
+            row.update(status="review", reason=f"possible move from {missing[path.name.casefold()]}")
+        elif row["status"] == "add":
+            alias = row["name"].casefold()
+            if alias in aliases or counts[alias] > 1:
+                row.update(status="review", reason="alias conflict")
+    return [rows[p] for p in sorted(rows)], identities
+
+
+def _private_file(config: Path, data: bytes, label: str) -> Path:
+    with tempfile.NamedTemporaryFile(dir=config.parent, prefix=config.name + label, delete=False) as f:
+        path = Path(f.name)
+        try:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        except OSError:
+            path.unlink()
+            raise
+    return path
+
+
+def discover_cli(config: Path, roots: list[Path], apply: bool) -> None:
+    if not roots:
+        raise ValueError("select at least one folder")
+    config = config.expanduser()
+    if config.is_symlink():
+        raise ValueError("use the real catalog path")
+    original = config.read_bytes() if config.exists() else None
+    catalog = json.loads(original) if original is not None else {}
+    if not isinstance(catalog, dict) or not isinstance(catalog.setdefault("models", []), list):
+        raise ValueError("expected a catalog with a models array")
+    models = catalog["models"]
+    for model in models:
+        if not isinstance(model, dict) or not all(isinstance(model.get(k), str) for k in ("name", "path")):
+            raise ValueError("invalid catalog entry")
+    preview = _scan(roots, models)
+    print(json.dumps(preview[0], indent=2))
+    additions = [{k: v for k, v in row.items() if k != "status"}
+                 for row in preview[0] if row["status"] == "add"]
+    if not apply or not additions:
+        return
+    for entry in additions:
+        RuntimeModel(**entry)
+    if input(f"Add {len(additions)} model(s) to {config}? Type yes to confirm: ").strip() != "yes":
+        return
+    if _scan(roots, models) != preview:
+        raise ValueError("model files changed after preview, rescan")
+    config.parent.mkdir(parents=True, exist_ok=True)
+    models.extend(additions)
+    updated = (json.dumps(catalog, indent=2) + "\n").encode()
+    temp = _private_file(config, updated, ".new-")
+    try:
+        if original is None:
+            # A concurrent create must fail instead of replacing someone else's file.
+            os.link(temp, config)
+        else:
+            import fcntl
+            with config.open("rb") as current:
+                fcntl.flock(current, fcntl.LOCK_EX)
+                if (config.is_symlink()
+                        or not os.path.samestat(os.fstat(current.fileno()), config.stat())
+                        or current.read() != original):
+                    raise ValueError("catalog changed after preview, rescan")
+                backup = _private_file(config, original, ".bak-")
+                print(f"Backup: {backup}")
+                os.replace(temp, config)
+    finally:
+        temp.unlink(missing_ok=True)
+    print(f"Saved {config}. Restart GPU Pipeline to reload the model catalog.")

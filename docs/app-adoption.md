@@ -202,10 +202,40 @@ The current World Studio adapter shows only image-generation aliases in the imag
 - The UI distinguishes accepted/running work from completed and failed work.
 - Results are associated with the originating world/project and conversation.
 - Token and timing fields are displayed or retained in project telemetry.
-- Disconnecting a client does not falsely report that an accepted job was cancelled. Cancellation is not yet supported by the service.
+- Disconnecting a client does not falsely report that an accepted job was cancelled. Use explicit cancellation in next-release builds.
 
 ## Operations and known limits
 
 Check service health with the Swift or Python client's `status()` call. The LaunchAgent also appears as `com.gpupipeline.service` in the current user's launchd domain. The socket is private to that user.
 
-Jobs and request IDs are currently held in memory and are not persisted across service restarts. The protocol has no cancellation or token-stream operation yet. Model aliases must be unique in the service config. Keep all Llama/MLX requests that should share GPU scheduling on GPU Pipeline rather than letting an app launch a private runtime alongside it.
+Jobs and request IDs are currently held in memory and are not persisted across service restarts. Token streaming is unsupported. Model aliases must be unique in the service config. Keep all Llama/MLX requests that should share GPU scheduling on GPU Pipeline rather than letting an app launch a private runtime alongside it.
+
+## Next release controls
+
+Read each model's optional `input_constraints` from `models()`. Show a prompt field when `accepts_prompt` is true and require it when `requires_prompt` is true. Enable the reference picker when `accepts_reference_images` is true. Enforce `min_images` and `max_images` (null means no declared count limit). A model's optional `max_reference_images` catalog setting can lower that limit. Image generation accepts local paths up to 128 MiB combined. Check `accepts_inline_images` before offering inline data. On older services with missing constraints, preserve existing task-specific forms.
+
+Version 1 chains run 1–64 named steps in order. Put literal values in `context` and references to earlier results in `inputs`. Use a list for multiple reference images. Paths must exist when the consuming step starts. Each step competes for the queue independently. Failure or cancellation skips downstream steps.
+
+```python
+job = await client.submit_chain([
+    {"name": "scene", "model": "flux2-klein-gguf", "context": {"prompt": "A cedar cabin"}},
+    {"name": "edit", "model": "flux2-klein-gguf", "context": {"prompt": "Add snow"},
+     "inputs": {"reference_images": ["scene.output.path"]}},
+])
+progress = await client.get(job.request_id)
+result = await job.result()
+```
+
+```swift
+let job = try await client.submitChain(steps: [
+    ["name": "scene", "model": "flux2-klein-gguf", "context": ["prompt": "A cedar cabin"]],
+    ["name": "edit", "model": "flux2-klein-gguf", "context": ["prompt": "Add snow"],
+     "inputs": ["reference_images": ["scene.output.path"]]]
+])
+let progress = try await client.progress(requestID: job.requestID)
+let result = try await job.result()
+```
+
+Save the request ID to reconnect until service restart. A Stop button can call `await client.cancel(job.request_id)` or `try await client.cancel(requestID: job.requestID)`. Wait for the confirmed result. Stopping an active worker can require reloading the model. Repeated cancellation returns the terminal result. Generated files remain on disk.
+
+When macOS reports critical RAM pressure, the scheduler pauses cold loads until a safe reading arrives. Missing readings cannot lift the pause. Set the top-level catalog field `pressure_timeout_seconds` to a positive number (default 60). Offer a retry on `memory_pressure_timeout` with `retryable` set to true. Use `loads_paused` for the pause indicator and `metrics_timestamp` for freshness. GPU utilization and estimated model bytes are separate readings.

@@ -48,3 +48,6 @@ class RequestResult:
     inference_seconds: float = 0.0
     execution_seconds: float = 0.0
     total_seconds: float = 0.0
+    error_code: str | None = None
+    retryable: bool = False
+    steps: list[dict[str, Any]] | None = None

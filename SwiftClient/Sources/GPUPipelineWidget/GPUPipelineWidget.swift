@@ -11,7 +11,7 @@ private struct GPUQueueItem: Identifiable {
 }
 
 private struct GPUStatusEntry: TimelineEntry {
-    let date: Date
+    var date: Date
     let connected: Bool
     let connectionError: String?
     let budgetBytes: Int
@@ -20,9 +20,11 @@ private struct GPUStatusEntry: TimelineEntry {
     let activeModel: String?
     let loadingModel: String?
     let queue: [GPUQueueItem]
+    var metrics = PipelineMetrics(status: [:])
 
     func model(_ name: String) -> ModelInfo? { models.first { $0.name == name } }
     var usedBytes: Int {
+        if let estimate = metrics.estimatedModelBytes { return estimate }
         let resident = residents.compactMap { model($0)?.memory_bytes }.reduce(0, +)
         guard let loadingModel, !residents.contains(loadingModel) else { return resident }
         return resident + (model(loadingModel)?.memory_bytes ?? 0)
@@ -42,7 +44,14 @@ private struct GPUStatusProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<GPUStatusEntry>) -> Void) {
         Task {
             let entry = await loadStatus()
-            completion(Timeline(entries: [entry], policy: .after(.now.addingTimeInterval(60))))
+            var entries = [entry]
+            // A future entry marks old data even if WidgetKit defers the next refresh.
+            if let staleAt = entry.metrics.staleAt, staleAt > entry.date {
+                var staleEntry = entry
+                staleEntry.date = staleAt
+                entries.append(staleEntry)
+            }
+            completion(Timeline(entries: entries, policy: .after(.now.addingTimeInterval(60))))
         }
     }
 
@@ -68,7 +77,8 @@ private struct GPUStatusProvider: TimelineProvider {
                 residents: raw["resident_models"] as? [String] ?? [],
                 activeModel: raw["active_model"] as? String,
                 loadingModel: raw["loading_model"] as? String,
-                queue: queue
+                queue: queue,
+                metrics: PipelineMetrics(status: raw)
             )
         } catch {
             statusLogger.error("GPU Pipeline status failed: \(error.localizedDescription, privacy: .public)")
@@ -118,6 +128,52 @@ private struct GPUPipelineWidgetView: View {
     }
 
     private var accent: Color { entry.loadingModel != nil ? amber : aqua }
+    private var stale: Bool { entry.metrics.staleAt.map { entry.date >= $0 } ?? false }
+
+    @ViewBuilder
+    private var age: some View {
+        if let sample = entry.metrics.sampledAt {
+            Text("\(stale ? "Stale" : "Age") \(sample, style: .relative)")
+                .monospacedDigit()
+                .foregroundStyle(stale ? amber : muted)
+        } else {
+            Text("Age unknown").foregroundStyle(muted)
+        }
+    }
+
+    private var readings: some View {
+        let gpu = entry.metrics.gpuUtilizationPercent.map { String(format: "%.0f%%", $0) } ?? "Unavailable"
+        let pressure = entry.metrics.memoryPressure
+        return VStack(spacing: small ? 3 : 4) {
+            HStack {
+                Text(small ? "GPU" : "GPU utilization").foregroundStyle(muted)
+                Spacer(minLength: 2)
+                Text(gpu).bold()
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("GPU utilization")
+            .accessibilityValue(gpu)
+            HStack {
+                Text(small ? "Pressure" : "Memory pressure").foregroundStyle(muted)
+                Spacer(minLength: 2)
+                Text(pressure.rawValue.capitalized).bold()
+                    .foregroundStyle(pressure == .warning || pressure == .critical ? amber : .white)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("System memory pressure")
+            .accessibilityValue(pressure.rawValue)
+        }
+        .font(.system(size: small ? 11 : 12))
+        .minimumScaleFactor(0.8)
+    }
+
+    private var paused: some View {
+        Label("Loads paused", systemImage: "pause.circle.fill")
+            .font(.system(size: small ? 11 : 12, weight: .semibold))
+            .foregroundStyle(amber)
+            .accessibilityHint(entry.metrics.pauseReason == "worker_shutdown_failed"
+                               ? "The worker failed to stop" : "Waiting for memory pressure to ease")
+    }
     private var backdrop: some View {
         RadialGradient(colors: [Color(red: 0.12, green: 0.25, blue: 0.34), ink],
                        center: small ? .top : .topLeading, startRadius: 0, endRadius: small ? 155 : 285)
@@ -126,33 +182,51 @@ private struct GPUPipelineWidgetView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if small {
-                VStack(spacing: 4) {
-                    portrait.frame(width: 84, height: 84)
+                VStack(spacing: 5) {
                     if entry.connected {
+                        HStack(spacing: 7) {
+                            portrait.frame(width: 42, height: 42)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(activity).font(.system(size: 12, weight: .bold)).foregroundStyle(accent)
+                                Text("\(entry.queue.count) queued").foregroundStyle(muted)
+                                age
+                            }
+                            .font(.system(size: 10, weight: .medium)).minimumScaleFactor(0.8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
                         memory
-                        HStack(spacing: 4) {
-                            Text(activity).foregroundStyle(accent)
-                            Text("· \(entry.queue.count) queued").foregroundStyle(muted)
-                        }.font(.system(size: 10, weight: .medium)).minimumScaleFactor(0.75)
+                        readings
+                        if entry.metrics.loadsPaused { paused }
                     } else {
+                        portrait.frame(width: 84, height: 84)
                         Text("Offline").font(.headline)
                         Text("Start GPU Pipeline").font(.caption).foregroundStyle(muted)
                     }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                HStack(spacing: 16) {
-                    portrait.frame(width: 110, height: 110)
-                    VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 14) {
+                    VStack(spacing: 5) {
+                        portrait.frame(width: 90, height: 90)
+                        if entry.connected {
+                            age.font(.system(size: 11)).minimumScaleFactor(0.75)
+                        }
+                    }.frame(width: 100)
+                    VStack(alignment: .leading, spacing: 4) {
                         Label("GPU Pipeline", systemImage: "info.circle").font(.system(size: 14, weight: .bold)).accessibilityLabel("About GPU Pipeline")
                         if entry.connected {
                             memory
+                            readings
                             HStack(spacing: 5) {
                                 Image(systemName: entry.loadingModel != nil ? "arrow.down.circle" : entry.activeModel != nil ? "waveform" : "checkmark.circle")
                                 Text(activity).fontWeight(.semibold)
                                 Text("· \(entry.queue.count) queued").foregroundStyle(muted)
                             }.foregroundStyle(accent).font(.system(size: 12)).minimumScaleFactor(0.8)
-                            Text(entry.loadingModel ?? entry.activeModel ?? "Ready for work")
-                                .font(.caption).foregroundStyle(muted).truncationMode(.middle)
+                            if entry.metrics.loadsPaused {
+                                paused
+                            } else {
+                                Text(entry.loadingModel ?? entry.activeModel ?? "Ready for work")
+                                    .font(.caption).foregroundStyle(muted).truncationMode(.middle)
+                            }
                         } else {
                             Text("Offline").font(.title2.bold())
                             Text(entry.connectionError ?? "Start GPU Pipeline to view activity.")
@@ -165,7 +239,7 @@ private struct GPUPipelineWidgetView: View {
         }
         .lineLimit(1)
         .foregroundStyle(.white)
-        .padding(small ? 9 : 17)
+        .padding(small ? 10 : 14)
         .containerBackground(for: .widget) { backdrop }
         .widgetURL(URL(string: "gpupipeline://about"))
         .accessibilityHint("Open About GPU Pipeline and check for updates")
@@ -173,13 +247,15 @@ private struct GPUPipelineWidgetView: View {
 
     private var memory: some View {
         HStack(alignment: .firstTextBaseline, spacing: 3) {
-            Text(gib(entry.usedBytes)).font(.system(size: small ? 19 : 28, weight: .bold, design: .rounded))
-            Text(entry.budgetBytes > 0 ? "/ " + gib(entry.budgetBytes) + " GiB" : "GiB used")
-                .font(.system(size: small ? 12 : 14, weight: .medium, design: .rounded)).foregroundStyle(muted)
+            Text("Model est.").font(.system(size: small ? 10 : 11)).foregroundStyle(muted)
+            Spacer(minLength: 0)
+            Text(gib(entry.usedBytes)).font(.system(size: small ? 16 : 22, weight: .bold, design: .rounded))
+            Text(entry.budgetBytes > 0 ? "/ " + gib(entry.budgetBytes) + " GiB" : "GiB")
+                .font(.system(size: small ? 11 : 13, weight: .medium, design: .rounded)).foregroundStyle(muted)
         }
         .minimumScaleFactor(0.65).monospacedDigit()
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Estimated GPU memory")
+        .accessibilityLabel("Estimated model memory")
         .accessibilityValue(gib(entry.usedBytes) + " GiB used" + (entry.budgetBytes > 0 ? " of " + gib(entry.budgetBytes) : ", no limit"))
     }
 
@@ -192,7 +268,7 @@ private struct GPUPipelineWidgetView: View {
                     allocation(name)
                 }
             }
-            Image(face).resizable().scaledToFit().padding(small ? 11 : 14)
+            Image(face).resizable().scaledToFit().padding(small ? 6 : 12)
                 .saturation(entry.connected ? 1 : 0.15)
         }.accessibilityHidden(true)
     }
@@ -217,7 +293,7 @@ private struct GPUPipelineWidgetView: View {
             HStack {
                 Text("JOB QUEUE")
                 Spacer()
-                Text(entry.date, style: .time)
+                Text(entry.metrics.sampledAt ?? entry.date, style: .time)
                 if entry.queue.count > 3 { Text("+\(entry.queue.count - 3) more") }
             }.font(.system(size: 10, weight: .semibold, design: .monospaced)).tracking(1).foregroundStyle(muted)
             if entry.queue.isEmpty {
@@ -247,7 +323,7 @@ private struct GPUPipelineWidget: Widget {
             GPUPipelineWidgetView(entry: entry)
         }
         .configurationDisplayName("GPU Pipeline")
-        .description("GPU memory, loaded models, inference activity, and queued jobs.")
+        .description("GPU utilization, estimated model memory, system memory pressure and queued jobs.")
         .contentMarginsDisabled()
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
