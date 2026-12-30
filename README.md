@@ -10,6 +10,18 @@ GPU Pipeline gives your apps a shared queue for local AI inference on Apple Sili
 
 In our [M4 Max retrieval benchmark](#retrieval-benchmark-on-apple-m4-max), GPU Pipeline completed the same 120 requests in **25.61 seconds instead of 50.35** by cutting model loads from 84 to 40 compared with first-in, first-out scheduling.
 
+## Install with Homebrew
+
+Use the [shared Homebrew tap](https://github.com/allengeer/brews) on Apple Silicon with macOS 14 or later.
+
+```sh
+brew tap allengeer/brews https://github.com/allengeer/brews.git
+brew trust --cask allengeer/brews/gpu-pipeline
+brew install --cask allengeer/brews/gpu-pipeline
+```
+
+Skip the trust command if your Homebrew version doesn’t support it. If you already installed GPU Pipeline outside Homebrew, keep using the original installer. For a previous tap, see the [migration guide](https://github.com/allengeer/brews#moving-from-separate-taps).
+
 ## Current implementation
 
 GPU Pipeline runs as a per-user service. Clients connect over a permission-restricted Unix domain socket. The service manages model processes and runs one inference request at a time.
