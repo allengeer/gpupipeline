@@ -3,10 +3,7 @@
 **One Mac. Many AI apps. Fewer model reloads.**
 
 <a href="https://github.com/allengeer/gpupipeline/wiki/Mixed-Queue-Experiment">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/benchmarks/queue-banner-dark.png">
-    <img width="100%" src="docs/benchmarks/queue-banner.png" alt="GPU Pipeline groups matching jobs. Six alternating blue and gold cubes have five pauses between them. Running blue jobs 1, 3 and 5 together, then gold jobs 2, 4 and 6, leaves just one pause between groups.">
-  </picture>
+  <img width="100%" src="docs/benchmarks/robot-race.png" alt="A sweating old robot struggles with eight alternating blocks. The GPU Pipeline robot races ahead carrying four blue blocks on one tray and four orange blocks on the other.">
 </a>
 
 GPU Pipeline gives your apps a shared queue for local AI inference on Apple Silicon. It can run jobs that use the model already in memory before switching models, while accounting for priority and how long each job has waited.
