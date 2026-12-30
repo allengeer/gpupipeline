@@ -4,6 +4,21 @@ import Foundation
 @main
 struct InferenceControlTests {
     static func main() async throws {
+        let gib = 1 << 30
+        func reading(_ used: Int, _ budget: Int) -> ModelMemoryReading {
+            ModelMemoryReading(status: ["estimated_model_bytes": used, "memory_budget_bytes": budget])
+        }
+        precondition(reading(Int(3.7 * Double(gib)), 32 * gib).percentage == "12%")
+        precondition(reading(0, gib).percentage == "0%")
+        precondition(reading(gib, 0).budget == 0 && reading(gib, 0).fill == nil)
+        let absent = ModelMemoryReading(status: [:])
+        precondition(absent.used == nil && absent.budget == nil && absent.percentage == nil)
+        precondition(reading(5, 4).percentage == "125%" && reading(5, 4).fill == 1)
+        let legacy: [String: Any] = ["resident_models": ["a"], "loading_model": "a"]
+        precondition(ModelMemoryReading(status: legacy) { _ in gib }.used == gib)
+        precondition(ModelMemoryReading(status: legacy).used == nil)
+        precondition(ModelMemoryReading(status: ["resident_models": ["a"], "loading_model": "b"]) { _ in gib }.used == 2 * gib)
+
         let client = InferenceClient(socketPath: CommandLine.arguments[1], clientName: "swift-test")
         let catalog = try await client.loras()
         precondition(catalog.adapters.isEmpty && !catalog.revision.isEmpty)

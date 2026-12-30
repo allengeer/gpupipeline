@@ -195,7 +195,7 @@ Swift clients can use the package in [`SwiftClient/`](SwiftClient/). `InferenceC
 
 The Swift package includes a compact macOS monitor preview. Start the service, then run `cd SwiftClient && swift run GPUPipelineMonitor`.
 
-For a real desktop widget, open [`SwiftClient/GPUPipelineDesktop.xcodeproj`](SwiftClient/GPUPipelineDesktop.xcodeproj) in Xcode and run the `GPUPipelineDesktop` scheme. The app adds a menu-bar status item and embeds the WidgetKit extension. Then right-click the desktop, choose **Edit Widgets**, and add **GPU Pipeline**. In the next-release source build, every widget size shows GPU utilization, estimated model memory, macOS memory pressure and sample age. A separate indicator shows paused loads. WidgetKit controls refresh timing. Stale or unavailable samples are marked, and memory estimates come from the model catalog.
+For a real desktop widget, open [`SwiftClient/GPUPipelineDesktop.xcodeproj`](SwiftClient/GPUPipelineDesktop.xcodeproj) in Xcode and run the `GPUPipelineDesktop` scheme. The app adds a menu-bar status item and embeds the WidgetKit extension. Then right-click the desktop, choose **Edit Widgets**, and add **GPU Pipeline**. Each widget shows estimated model memory against the configured GPU Pipeline budget. The segmented bar fills at 100%, and the percentage can exceed 100%. An unlimited budget shows “No limit”. GPU utilization, macOS memory pressure and sample age are separate readings. A separate indicator shows paused loads. WidgetKit controls refresh timing. Stale or unavailable samples are marked, and memory estimates come from the model catalog.
 
 The sandboxed widget cannot connect directly to the service's Unix socket. The installer starts the read-only loopback status bridge automatically. It listens only on `127.0.0.1:43827`, accepts status requests only, and leaves the existing Unix socket and service process untouched.
 
@@ -205,7 +205,7 @@ See the [model catalog](docs/models/README.md) for per-alias input, platform/fra
 
 ## Scope and next steps
 
-Click the widget or select **About GPU Pipeline** from the butler menu for version details and **Check for Updates…**. Version 0.3.3 verifies the selected download and opens macOS Installer for approval. Installation restarts the service and app. Job history lasts until service restart. Token streaming is unsupported. Client adoption guidance for LLM Studio and World Studio is in [`docs/app-adoption.md`](docs/app-adoption.md).
+Click the widget to open or bring forward GPU Pipeline Monitor. Select **About GPU Pipeline** from the menu bar for version details and **Check for Updates…**. Version 0.3.3 verifies the selected download and opens macOS Installer for approval. Installation restarts the service and app. Job history lasts until service restart. Token streaming is unsupported. Client adoption guidance for LLM Studio and World Studio is in [`docs/app-adoption.md`](docs/app-adoption.md).
 
 ### Next release · source builds
 

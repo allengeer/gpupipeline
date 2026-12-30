@@ -2,16 +2,42 @@ import AppKit
 import SwiftUI
 import GPUPipelineClient
 
+// Reopening from the widget must target Monitor even when the editor is key.
+@MainActor
+private final class MonitorDelegate: NSObject, NSApplicationDelegate {
+    var openWindow: OpenWindowAction?
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        guard let openWindow else { return true }
+        openWindow(id: "monitor")
+        return false
+    }
+}
+
+private struct MonitorWindowAccess: ViewModifier {
+    @Environment(\.openWindow) private var openWindow
+    let delegate: MonitorDelegate
+
+    func body(content: Content) -> some View {
+        content.onAppear { delegate.openWindow = openWindow }
+    }
+}
+
 @main
 struct GPUPipelineMonitorApp: App {
+    @NSApplicationDelegateAdaptor(MonitorDelegate.self) private var delegate
+
     var body: some Scene {
-        WindowGroup("GPU Pipeline") {
+        Window("GPU Pipeline", id: "monitor") {
             MonitorView()
+                .modifier(MonitorWindowAccess(delegate: delegate))
                 .frame(minWidth: 620, idealWidth: 760, minHeight: 680, idealHeight: 800)
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentMinSize)
-        Window("Image Editor", id: "image-editor") { ImageEditor() }
+        Window("Image Editor", id: "image-editor") {
+            ImageEditor().modifier(MonitorWindowAccess(delegate: delegate))
+        }
     }
 }
 
