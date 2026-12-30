@@ -2,6 +2,13 @@
 
 **One Mac. Many AI apps. Fewer model reloads.**
 
+<a href="https://github.com/allengeer/gpupipeline/wiki/Mixed-Queue-Experiment">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/benchmarks/queue-banner-dark.png">
+    <img width="100%" src="docs/benchmarks/queue-banner.png" alt="Sports highlights trial 2 on M4 Max. Grouping 20 numbered jobs by model color cut loads from 20 to 5 and elapsed time from 22.34 to 9.44 seconds.">
+  </picture>
+</a>
+
 GPU Pipeline gives your apps a shared queue for local AI inference on Apple Silicon. It can run jobs that use the model already in memory before switching models, while accounting for priority and how long each job has waited.
 
 In our [M4 Max retrieval benchmark](#retrieval-benchmark-on-apple-m4-max), GPU Pipeline completed the same 120 requests in **25.61 seconds instead of 50.35** by cutting model loads from 84 to 40 compared with first-in, first-out scheduling.
