@@ -118,6 +118,31 @@ class ChainTests(unittest.IsolatedAsyncioTestCase):
             await self.client.get(job.request_id)
         self.assertTrue((self.root / "image.png").exists())
 
+    async def test_nested_input_preflight(self):
+        self.models.models["mm"] = RuntimeModel("mm", "mlx", "", 50,
+                                                 task="multimodal-chat", max_reference_images=1)
+        part = {"type": "image", "path": "/missing.png"}
+        for model, context in [
+            ("mm", {"messages": [{"role": "user", "content": [part]}]}),
+            ("mm", {"video_frames": ["/missing.png"]}),
+            ("vision", {"video_frames": ["/missing.png"]}),
+        ]:
+            with self.assertRaisesRegex(RuntimeError, "existing"):
+                await self.client.submit(model, context)
+        with self.assertRaisesRegex(RuntimeError, "at most"):
+            await self.client.submit("mm", {"messages": [{"content": [part, part]}]})
+        self.assertEqual(self.models.loads, [])
+
+    async def test_metadata_cannot_feed_upscaler(self):
+        self.models.models["frames"] = RuntimeModel("frames", "mlx-image", "", 50,
+                                                     task="frame-interpolation")
+        with self.assertRaisesRegex(RuntimeError, "does not produce a file"):
+            await self.client.submit_chain([example()[0],
+                {"name": "mid", "model": "frames", "inputs": {
+                    "frame1": "make.output.path", "frame2": "make.output.path"}},
+                {"name": "scale", "model": "scale", "inputs": {"image": "mid.output.path"}}])
+        self.assertEqual(self.models.loads, [])
+
     async def test_validate_before_loading(self):
         for mapping in ["scale.output", "bad.output", "make.output.width", "make"]:
             steps = example()

@@ -77,9 +77,15 @@ _KILL_TIMEOUT = 5.0
 
 def _stop_worker(process: subprocess.Popen[bytes]) -> None:
     """Bounded shutdown for workers launched in their own session, off the event loop."""
-    if process.poll() is not None:
-        return
     try:
+        if process.poll() is not None:
+            # Descendants can outlive the session leader. Never signal a reused PID.
+            try:
+                os.getpgid(process.pid)
+            except ProcessLookupError:
+                pass
+            else:
+                raise WorkerShutdownError("Cannot establish ownership after PID reuse")
         for sig, timeout in ((signal.SIGTERM, _STOP_GRACE), (signal.SIGKILL, _KILL_TIMEOUT)):
             try:
                 os.killpg(process.pid, sig)

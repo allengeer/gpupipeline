@@ -42,6 +42,16 @@ class WorkerCancellationTests(unittest.IsolatedAsyncioTestCase):
         self.enterContext(patch.object(subprocess, "Popen", side_effect=capture))
         self.addCleanup(self.clean_workers)
 
+    def test_surviving_child_after_leader_exit(self):
+        proc = subprocess.Popen([sys.executable, "-c",
+            "import subprocess,sys; subprocess.Popen([sys.executable,'-c','import time; time.sleep(20)'])"],
+            start_new_session=True)
+        proc.wait(timeout=5)
+        os.killpg(proc.pid, 0)
+        runtimes._stop_worker(proc)
+        with self.assertRaises(ProcessLookupError):
+            os.killpg(proc.pid, 0)
+
     def clean_workers(self):
         for proc in self.processes:
             if proc.poll() is None:

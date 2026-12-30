@@ -216,9 +216,10 @@ class InferencePipeline:
                                          "worker_shutdown_failed", self._shutdown_failure)
                     continue
                 if self.metrics and self.metrics.paused:
-                    item = next((q for q in self._queue if self._warm(q.request.model)), None)
-                    if item is None:
+                    eligible = [q for q in self._queue if self._warm(q.request.model)]
+                    if not eligible:
                         break
+                    item = self._choose_eligible(eligible)
                 else:
                     item = self._choose_next()
                 self._queue.remove(item)
@@ -244,8 +245,11 @@ class InferencePipeline:
                 raise _PressurePause
 
     def _choose_next(self) -> _Queued:
+        return self._choose_eligible(self._queue)
+
+    def _choose_eligible(self, eligible: list[_Queued]) -> _Queued:
         now = time.monotonic()
-        horizon = self._queue[:max(1, self.config.lookahead_requests)]
+        horizon = eligible[:max(1, self.config.lookahead_requests)]
         fifo_cost = self._completion_cost(horizon, now)
         chosen = horizon[0]
         chosen_saving = 0.0

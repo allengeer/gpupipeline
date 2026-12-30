@@ -52,6 +52,18 @@ class MetricsTests(unittest.IsolatedAsyncioTestCase):
         self.metrics.pressure = "critical" if paused else "normal"
         self.pipeline._refresh_pauses()
 
+    async def test_pressure_preserves_warm_priority(self):
+        await self.pipeline.submit(InferenceRequest("a", "warm"))
+        self.pause()
+        calls = []
+        async def infer(name, context):
+            calls.append(context)
+            return context
+        self.backend.infer = infer
+        await asyncio.gather(self.pipeline.submit(InferenceRequest("a", "low")),
+                             self.pipeline.submit(InferenceRequest("a", "high", priority=100)))
+        self.assertEqual(calls, ["high", "low"])
+
     async def test_critical_skips_cold_work_then_resumes(self):
         self.metrics.gpu = 100
         await self.pipeline.submit(InferenceRequest("a", "ok"))

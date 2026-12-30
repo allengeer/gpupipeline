@@ -85,8 +85,10 @@ def validate_chain(message: dict, models: dict) -> list[Step]:
                     or parts[0] not in tasks):
                 raise ValueError(f"{name}: reference must select an earlier step.output")
             source = tasks[parts[0]]
-            if (key in _FILE_KEYS or key in IMAGE_FIELDS) and source in {"chat", "embedding", "rerank"}:
+            if (key in _FILE_KEYS or key in IMAGE_FIELDS) and source in {"chat", "multimodal-chat", "embedding", "rerank", "frame-interpolation"}:
                 raise ValueError(f"{name}: {source} does not produce a file")
+            if source == "frame-interpolation" and parts[2:3] == ["path"]:
+                raise ValueError(f"{name}: frame interpolation returns metadata only")
             if source in _IMAGE_TASKS:
                 if (key in IMAGE_FIELDS or key in {"frame1", "frame2"}) and parts[2:] not in ([], ["path"]):
                     raise ValueError(f"{name}: use the image output or its path")

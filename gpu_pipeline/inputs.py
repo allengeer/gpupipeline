@@ -81,8 +81,28 @@ def resolve_inputs(model, context: Any, pending: dict | None = None) -> Any:
         fields += ("frame1", "frame2")
     refs = [item for key in fields for item in _list(result.get(key))]
     count = len(refs) + sum(len(_list(pending.get(k))) for k in fields)
-    if task in {"vision", "video"}:
-        count += len(_list(result.get("video_frames"))) + len(_list(pending.get("video_frames")))
+    nested = []
+    if task in CHAT_TASKS | {"vision", "video"}:
+        frames = result.get("video_frames", [])
+        if not isinstance(frames, list):
+            raise ValueError("video_frames must be an array")
+        nested.extend(frames)
+        count += len(frames) + len(_list(pending.get("video_frames")))
+    if task in CHAT_TASKS and result.get("messages") is not None:
+        if count:
+            raise ValueError("use typed image parts inside messages or send prompt and images together")
+        for message in _list(result["messages"]):
+            for part in _list(message.get("content")) if isinstance(message, dict) else []:
+                if not isinstance(part, dict):
+                    continue
+                if part.get("type") in {"image", "image_url"}:
+                    nested.append(part)
+                elif part.get("type") == "video":
+                    frames = part.get("frames")
+                    if not isinstance(frames, list) or not frames:
+                        raise ValueError("video input requires a non-empty frames array")
+                    nested.extend(frames)
+        count += len(nested)
     if count < rules["min_images"]:
         raise ValueError(f"{task} requires at least {rules['min_images']} image(s)")
     if not count:
@@ -91,12 +111,10 @@ def resolve_inputs(model, context: Any, pending: dict | None = None) -> Any:
         raise ValueError(f"{model.name} accepts at most {rules['max_images']} reference image(s)")
     if not rules["accepts_prompt"] and (result.keys() | pending.keys()) & set(PROMPT_FIELDS):
         raise ValueError(f"{model.name} does not accept a prompt with images")
-    if task in CHAT_TASKS and result.get("messages") is not None:
-        raise ValueError("use typed image parts inside messages or send prompt and images together")
     refs = [dict(item, path=item["file"]) if isinstance(item, dict) and "file" in item
             and "path" not in item else item for item in refs]
     total = 0
-    for item in refs:
+    for item in refs + nested:
         if task in CHAT_TASKS and isinstance(item, dict) and (item.get("url") or item.get("image_url")):
             continue
         if isinstance(item, dict) and item.get("data") and rules["accepts_inline_images"]:
@@ -107,7 +125,7 @@ def resolve_inputs(model, context: Any, pending: dict | None = None) -> Any:
         total += Path(raw).expanduser().stat().st_size
     if rules["max_reference_bytes"] and total > rules["max_reference_bytes"]:
         raise ValueError("reference images exceed the 128 MiB request limit")
-    if pending:
+    if pending or not refs:
         return result
     for key in fields:
         result.pop(key, None)

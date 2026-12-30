@@ -6,3 +6,16 @@ plan.md:17 — Minor — Missing rollback backup — Added private backup and re
 plan.md:20 — Important — Incomplete cancellation proof — Added lifecycle, chain, shutdown failure and repeated cancellation assertions.
 
 Round 2. Reviewed revised lines only. All three findings resolved, no new findings and zero rejected.
+
+## Stage 5 · round 1 · 5311d9b
+
+Standard review of origin/main..5311d9b by sdlc-reviewer. Bugs, Security and Compliance. Independent verification confirmed all four Bugs findings. Security and Compliance had no findings. Four findings for the PR, zero suppressed, zero rejected.
+
+- Important · runtimes.py:80 · A worker group could survive leader exit. Check the group and guard against PID reuse.
+- Important · inputs.py:82 · Nested images and frames could skip preflight. Check their paths and counts.
+- Important · chains.py:90 · Interpolation provides metadata only. Reject mappings expecting an image file.
+- Minor · pipeline.py:218 · Preserve priority and aging among eligible resident requests during pauses.
+
+## Recurring
+
+No class repeated across changes.
