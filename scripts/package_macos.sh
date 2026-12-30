@@ -63,6 +63,7 @@ cp "$ROOT/scripts/gpu_pipeline_widget_bridge.py" "$STAGE/widget_bridge.py"
 uv python install 3.12 --install-dir "$ROOT/build/python" --no-bin
 ditto "$(cd "$ROOT/build/python/cpython-3.12-macos-aarch64-none" && pwd -P)" "$STAGE/python"
 version=$("$STAGE/python/bin/python3" -IB -c 'import sys,tomllib; print(tomllib.load(open(sys.argv[1],"rb"))["project"]["version"])' "$ROOT/pyproject.toml")
+echo "$version" > "$STAGE/VERSION"
 xcodebuild -project "$ROOT/SwiftClient/GPUPipelineDesktop.xcodeproj" \
   -scheme GPUPipelineDesktop -configuration Release -derivedDataPath "$ROOT/build/mac" \
   -destination 'platform=macOS,arch=arm64' ARCHS=arm64 CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
@@ -90,8 +91,9 @@ with open(sys.argv[1], 'rb') as f:
     components = plistlib.load(f)
 for component in components:
     # The original 0.3.0 app had a placeholder 1.0 marketing version.
-    if sys.argv[2] == "0.3.1":
+    if sys.argv[2].startswith("0."):
         component['BundleIsVersionChecked'] = False
+        component['BundleHasStrictIdentifier'] = False
     component['BundleIsRelocatable'] = False
     component['BundleOverwriteAction'] = 'upgrade'
 with open(sys.argv[1], 'wb') as f:

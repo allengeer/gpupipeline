@@ -30,12 +30,11 @@ codesign --verify --deep --strict "$APP"
 ditto "$BUNDLE_DIR/python" "$APP_HOME/python"
 install -m 0600 "$BUNDLE_DIR/widget_bridge.py" "$APP_HOME/widget_bridge.py"
 "$APP_HOME/python/bin/python3" -I -m venv "$VENV"
-WHEEL=""
-for candidate in "$BUNDLE_DIR"/wheels/gpu_pipeline-*.whl; do
-  if [[ -f "$candidate" ]]; then WHEEL="$candidate"; break; fi
-done
-if [[ -z "$WHEEL" ]]; then
-  echo "No gpu_pipeline wheel found in $BUNDLE_DIR/wheels." >&2
+version="$(cat "$BUNDLE_DIR/VERSION")"
+app_version="$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")"
+WHEEL="$BUNDLE_DIR/wheels/gpu_pipeline-$version-py3-none-any.whl"
+if [[ "$app_version" != "$version" || ! -f "$WHEEL" ]]; then
+  echo "Expected GPU Pipeline $version app and matching service wheel." >&2
   exit 1
 fi
 "$VENV/bin/python" -m pip install --no-index --upgrade --force-reinstall "$WHEEL"
@@ -99,6 +98,17 @@ UID_VALUE="$(id -u)"
 if [[ "${GPU_PIPELINE_NO_LAUNCH:-0}" == "1" ]]; then
   echo "GPU Pipeline installed. LaunchAgent startup was skipped by request."
 else
+  # Stop only the current user's installed host before loading the replacement.
+  host_pattern='^(/Applications|/Users/[^/]+/Applications)/GPUPipelineDesktop[.]app/Contents/MacOS/GPUPipelineDesktop( |$)'
+  /usr/bin/pkill -TERM -u "$UID_VALUE" -f "$host_pattern" || true
+  for attempt in {1..50}; do
+    /usr/bin/pgrep -u "$UID_VALUE" -f "$host_pattern" >/dev/null || break
+    sleep 0.1
+  done
+  if /usr/bin/pgrep -u "$UID_VALUE" -f "$host_pattern" >/dev/null; then
+    echo "Quit GPU Pipeline and retry installation." >&2
+    exit 1
+  fi
   for LABEL in com.gpupipeline.service com.gpupipeline.widget-bridge com.gpupipeline.desktop-login; do
     PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
     launchctl enable "gui/$UID_VALUE/$LABEL"

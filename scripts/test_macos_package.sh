@@ -2,12 +2,17 @@
 set -euo pipefail
 cd "$(dirname "$0")/../dist/GPU-Pipeline-macos-arm64"
 export HOME="$(mktemp -d /tmp/gpu.XXXXXX)"
-trap 'rm -rf "$HOME"' EXIT
+old="wheels/gpu_pipeline-0.0.0-py3-none-any.whl"
+test ! -e "$old"
+trap 'rm -rf "$HOME"; rm -f "$old"' EXIT
+touch "$old"
 export GPU_PIPELINE_NO_LAUNCH=1
 ./install.sh
 support="$HOME/Library/Application Support/GPU Pipeline"
 echo '{"models":[],"memory_budget_bytes":1048576}' > "$support/config.json"
 ./install.sh
+test "$("$support/service-venv/bin/python" -c 'from importlib.metadata import version; print(version("gpu-pipeline"))')" = "$(cat VERSION)"
+test "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw GPUPipelineDesktop.app/Contents/Info.plist)" = gpupipeline
 plutil -lint "$HOME"/Library/LaunchAgents/*.plist
 "$support/service-venv/bin/python" - <<'PY'
 import asyncio, json, plistlib, subprocess

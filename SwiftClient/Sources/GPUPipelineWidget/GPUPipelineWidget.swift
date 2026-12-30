@@ -143,7 +143,7 @@ private struct GPUPipelineWidgetView: View {
                 HStack(spacing: 16) {
                     portrait.frame(width: 110, height: 110)
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("GPU Pipeline").font(.system(size: 14, weight: .bold))
+                        Label("GPU Pipeline", systemImage: "info.circle").font(.system(size: 14, weight: .bold)).accessibilityLabel("About GPU Pipeline")
                         if entry.connected {
                             memory
                             HStack(spacing: 5) {
@@ -167,6 +167,8 @@ private struct GPUPipelineWidgetView: View {
         .foregroundStyle(.white)
         .padding(small ? 9 : 17)
         .containerBackground(for: .widget) { backdrop }
+        .widgetURL(URL(string: "gpupipeline://about"))
+        .accessibilityHint("Open About GPU Pipeline and check for updates")
     }
 
     private var memory: some View {

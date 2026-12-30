@@ -22,10 +22,22 @@ struct ReleaseCheckTests {
             _ = try PipelineRelease.latest(in: Data("{}".utf8), installed: "0.3.1", skipping: nil)
             fatalError("Expected malformed feed to fail")
         } catch is DecodingError {}
+        let fixture = Data("abc".utf8)
+        let digest = "sha256:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        try PipelineRelease.verify(fixture, digest: digest)
+        for invalid in [nil, "sha256:bad", digest] {
+            do {
+                try PipelineRelease.verify(Data("tampered".utf8), digest: invalid)
+                fatalError("Unverified package accepted")
+            } catch PipelineRelease.UpdateError.checksum {}
+        }
         if CommandLine.arguments.contains("--live") {
             let current = try await PipelineRelease.fetch(installed: "0.0.0", skipping: nil)
-            precondition(current != nil)
-            print("Latest GitHub installer:", current!.tag_name)
+            guard let current else { throw URLError(.cannotParseResponse) }
+            let file = try await current.verifiedInstaller()
+            defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+            print("Verified LSO installer", file.lastPathComponent)
+            print("Latest GitHub installer:", current.tag_name)
         }
         print("Release checks passed")
     }

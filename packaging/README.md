@@ -8,7 +8,11 @@ Control-click the desktop, choose **Edit Widgets**, search for **GPU Pipeline**,
 
 ## Updates
 
-Starting with 0.3.1, the GPU Pipeline menu checks GitHub Releases at launch and daily while running. Checks include prereleases with a matching arm64 installer. Download Update opens your browser. Quit the GPU Pipeline app and open the downloaded package to complete installation. Remind Me Later defers the alert until the next daily check. Skip This Version hides that release from automatic checks. Check for Updates… ignores skips. Turn off Check Automatically to disable periodic checks. Failed automatic checks retry hourly.
+Click the widget or choose **About GPU Pipeline** from the butler menu to see the installed version, build number, release notes and update controls. **Check for Updates…** also appears directly in the menu.
+
+Starting with 0.3.3, the app checks GitHub Releases on launch when due and every six hours while running, including prereleases with a matching Apple Silicon installer. Failed automatic checks retry hourly. **Remind Me Later** defers until the next check. **Skip This Version** hides only that version. Manual checks ignore skips. Turn off **Check Automatically** to disable background checks.
+
+Finish running jobs before choosing **Install and Restart…**. The app checks the installer against the GitHub SHA-256 digest and LSO installer signature, then opens macOS Installer. Approve installation there. The installer preserves your catalog, restarts the service and widget bridge, checks status and relaunches the menu-bar app. Cancelling before installation leaves the current version running. Builds before 0.3.3 require opening the downloaded package yourself. Users upgrading from the original cube widget may need to add the butler widget again.
 
 ## Models
 
