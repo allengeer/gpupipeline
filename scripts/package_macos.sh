@@ -62,10 +62,11 @@ cp "$ROOT/packaging/postinstall" "$WORK/scripts/"
 cp "$ROOT/scripts/gpu_pipeline_widget_bridge.py" "$STAGE/widget_bridge.py"
 uv python install 3.12 --install-dir "$ROOT/build/python" --no-bin
 ditto "$(cd "$ROOT/build/python/cpython-3.12-macos-aarch64-none" && pwd -P)" "$STAGE/python"
+version=$("$STAGE/python/bin/python3" -IB -c 'import sys,tomllib; print(tomllib.load(open(sys.argv[1],"rb"))["project"]["version"])' "$ROOT/pyproject.toml")
 xcodebuild -project "$ROOT/SwiftClient/GPUPipelineDesktop.xcodeproj" \
   -scheme GPUPipelineDesktop -configuration Release -derivedDataPath "$ROOT/build/mac" \
   -destination 'platform=macOS,arch=arm64' ARCHS=arm64 CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
-  CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual build
+  MARKETING_VERSION="$version" CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual build
 APP=GPUPipelineDesktop.app
 ditto "$ROOT/build/mac/Build/Products/Release/$APP" "$STAGE/$APP"
 test -d "$STAGE/$APP/Contents/PlugIns/GPUPipelineWidget.appex"
@@ -76,19 +77,19 @@ PAYLOAD="$WORK/root/Library/Application Support/GPU Pipeline Installer"
 ditto "$STAGE" "$PAYLOAD"
 mv "$PAYLOAD/$APP" "$WORK/root/Applications/"
 pkgbuild --analyze --root "$WORK/root" "$WORK/components.plist"
-version=$("$STAGE/python/bin/python3" -IB - "$WORK/components.plist" "$ROOT/pyproject.toml" <<'PY'
-import plistlib, sys, tomllib
+"$STAGE/python/bin/python3" -IB - "$WORK/components.plist" "$version" <<'PY'
+import plistlib, sys
 with open(sys.argv[1], 'rb') as f:
     components = plistlib.load(f)
 for component in components:
+    # The original 0.3.0 app had a placeholder 1.0 marketing version.
+    if sys.argv[2] == "0.3.1":
+        component['BundleIsVersionChecked'] = False
     component['BundleIsRelocatable'] = False
     component['BundleOverwriteAction'] = 'upgrade'
 with open(sys.argv[1], 'wb') as f:
     plistlib.dump(components, f)
-with open(sys.argv[2], 'rb') as f:
-    print(tomllib.load(f)['project']['version'])
 PY
-)
 pkgbuild --root "$WORK/root" --component-plist "$WORK/components.plist" \
   --scripts "$WORK/scripts" --identifier com.gpupipeline.installer \
   --version "$version" --install-location / "$WORK/core.pkg"

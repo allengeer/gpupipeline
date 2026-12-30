@@ -6,6 +6,10 @@ The installer puts GPUPipelineDesktop in Applications and the installer files in
 
 Control-click the desktop, choose **Edit Widgets**, search for **GPU Pipeline**, and select a size. macOS controls placement and refresh. The alternative ZIP includes a per-user `./install.sh` and installs the app in ~/Applications.
 
+## Updates
+
+Starting with 0.3.1, the cube menu checks GitHub Releases at launch and daily while running. Checks include prereleases with a matching arm64 installer. Download Update opens your browser. Quit the cube app and open the downloaded package to complete installation. Remind Me Later defers the alert until the next daily check. Skip This Version hides that release from automatic checks. Check for Updates… ignores skips. Turn off Check Automatically to disable periodic checks. Failed automatic checks retry hourly.
+
 ## Models
 
 Edit `~/Library/Application Support/GPU Pipeline/config.json` to add the models available on this Mac. The file starts with an empty catalog so installation can complete before any model is configured. A model entry looks like this:

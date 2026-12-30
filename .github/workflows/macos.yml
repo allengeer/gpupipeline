@@ -27,6 +27,10 @@ jobs:
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')
           test "$GITHUB_REF_NAME" = "v$version"
       - run: python3 -m unittest discover -s tests -v
+      - name: Test update selection
+        run: |
+          swiftc SwiftClient/Sources/GPUWidgetHost/ReleaseCheck.swift tests/ReleaseCheckTests.swift -o "$RUNNER_TEMP/test-updates"
+          "$RUNNER_TEMP/test-updates"
       - run: swift build --package-path SwiftClient -c release
       - run: |
           python3 -m pip install uv

@@ -121,7 +121,7 @@ See the [model catalog](docs/models/README.md) for per-alias input, platform/fra
 
 ## Scope and next steps
 
-Version 0.3.0 installs and restarts a per-user launchd agent through `./install.sh`. It does not yet stream partial tokens, cancel jobs, persist history across service restarts, inspect live memory pressure, or guarantee that model file size equals runtime allocation. Client adoption guidance for LLM Studio and World Studio is in [`docs/app-adoption.md`](docs/app-adoption.md).
+Version 0.3.1 adds daily GitHub update prompts in the cube menu and installs and restarts a per-user launchd agent through `./install.sh`. It does not yet stream partial tokens, cancel jobs, persist history across service restarts, inspect live memory pressure, or guarantee that model file size equals runtime allocation. Client adoption guidance for LLM Studio and World Studio is in [`docs/app-adoption.md`](docs/app-adoption.md).
 
 ### FLUX.2 Klein image generation
 
