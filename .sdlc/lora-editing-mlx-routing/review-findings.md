@@ -6,3 +6,16 @@ plan.md:14 — Important — Automatic tag publication precedes upgrade and runt
 plan.md:20 — Minor — UI proof lacks specific checks — Assert catalog controls, recipe replay and original integrity.
 
 Round 2 compared build/plan-round1.md with build/plan-round2.md. Revised lines only. All three findings resolved. No new findings, zero rejected or suppressed.
+
+## Stage 4 verification · 93eeab5
+
+Included the merged main-branch client contract checks from #24. The default shell initially selected Python 3.9.6, below the project's 3.11 minimum. Reran on Python 3.12.12. Fixed an overly broad sd-cli capability declaration and cancellation fixtures whose interpreter paths contained spaces. Live verification exposed a difference between staged adapter links and resolved paths in CLI evidence. Commit 76cf362 verifies both forms and checks the execution graph's multiplier when present.
+
+- Compiled InferenceControlTests.swift against the client. With GPU_PIPELINE_SWIFT_TEST set, python3 -m unittest discover -s tests -v exited 0. “Ran 87 tests in 10.251s” and “OK”. No skips. Includes routing order, missing and ambiguous targets, scans, adapter settings, cancellation and chain handoff.
+- python3 tests/client_regressions.py exited 0. World Builder, LLM Studio and zshart each reported “passed” with isolated fixtures. Swift ReleaseCheckTests printed “Release checks passed”.
+- swift build --package-path SwiftClient -c release exited 0. “Build complete! (0.34 sec)”. Local desktop and widget xcodebuild printed “** BUILD SUCCEEDED **”. scripts/benchmark_ci.sh exited 0, 84 measured inferences and three repetitions per residency scenario.
+- Isolated live service on this Mac using real configured models. V3 → Qwen3 8B MLX → V3 returned “ls” three times with the resolved path checked after every call. Two-reference 9B blend at 0.4 and 0.7 verified both 224/224 tensor counts. Single-reference 0.4 and 0.9 outputs differed. Reversing stages produced distinct images and both runs verified the prior output path. Bypass and the plain follow-up matched. “Originals unchanged”.
+- Development packaging with Metal runtime and scripts/test_macos_package.sh exited 0. Separate temporary-home upgrade from staged 0.4.0 printed “0.4.0 -> 0.5.0 staged upgrade preserved config, helper, widget, engine and service”. Deep ad-hoc signature, engine startup, service and bridge checks passed. Installed menu opened the monitor and Image Editor. The desktop emitted a sandbox extension warning on temporary app launch but opened the expected helper.
+- Exercised SwiftUI editor with isolated socket and fixture URLs for file dialogs. Checked category filtering, compatibility warning, trigger preview and confirmation, strength reset, stage movement and two previews. “Recipe round trip identical” and “Reference order reversed”. Native file dialog interaction was not verified end to end.
+- No reviewer, skill, hook or review policy changes relative to main. Configuration evals do not apply.
+- Release verification remains separate per plan step 6. After human review and passing CI, verify LSO signatures, notarization, stapling and upgrade on the final candidate before publishing. The development package is not that candidate.
