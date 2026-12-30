@@ -3,7 +3,7 @@ import WidgetKit
 import GPUPipelineClient
 import OSLog
 
-private let statusLogger = Logger(subsystem: "com.gpupipeline.desktop.widget", category: "status")
+private let statusLogger = Logger(subsystem: "codes.lonestar.gpupipeline.widget", category: "status")
 
 private struct GPUQueueItem: Identifiable {
     let id: String

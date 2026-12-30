@@ -3,7 +3,7 @@ options:
   deploymentTarget:
     macOS: "14.0"
   createIntermediateGroups: true
-  bundleIdPrefix: com.gpupipeline
+  bundleIdPrefix: codes.lonestar
 packages:
   GPUPipelineClient:
     path: .
@@ -20,7 +20,7 @@ targets:
         product: GPUPipelineClient
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.gpupipeline.desktop
+        PRODUCT_BUNDLE_IDENTIFIER: codes.lonestar.gpupipeline
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_LSUIElement: YES
         SWIFT_VERSION: 5.9
@@ -40,7 +40,7 @@ targets:
         product: GPUPipelineClient
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.gpupipeline.desktop.widget
+        PRODUCT_BUNDLE_IDENTIFIER: codes.lonestar.gpupipeline.widget
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: Sources/GPUPipelineWidget/Info.plist
         SWIFT_VERSION: 5.9

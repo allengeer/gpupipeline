@@ -338,7 +338,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 0.3.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.gpupipeline.desktop;
+				PRODUCT_BUNDLE_IDENTIFIER = codes.lonestar.gpupipeline;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.9;
 			};
@@ -360,7 +360,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 0.3.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.gpupipeline.desktop.widget;
+				PRODUCT_BUNDLE_IDENTIFIER = codes.lonestar.gpupipeline.widget;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.9;
 			};
@@ -382,7 +382,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 0.3.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.gpupipeline.desktop.widget;
+				PRODUCT_BUNDLE_IDENTIFIER = codes.lonestar.gpupipeline.widget;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.9;
 			};
@@ -404,7 +404,7 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				MARKETING_VERSION = 0.3.1;
-				PRODUCT_BUNDLE_IDENTIFIER = com.gpupipeline.desktop;
+				PRODUCT_BUNDLE_IDENTIFIER = codes.lonestar.gpupipeline;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.9;
 			};

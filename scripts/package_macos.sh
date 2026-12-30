@@ -70,6 +70,8 @@ xcodebuild -project "$ROOT/SwiftClient/GPUPipelineDesktop.xcodeproj" \
 APP=GPUPipelineDesktop.app
 ditto "$ROOT/build/mac/Build/Products/Release/$APP" "$STAGE/$APP"
 test -d "$STAGE/$APP/Contents/PlugIns/GPUPipelineWidget.appex"
+test "$(plutil -extract CFBundleIdentifier raw "$STAGE/$APP/Contents/Info.plist")" = codes.lonestar.gpupipeline
+test "$(plutil -extract CFBundleIdentifier raw "$STAGE/$APP/Contents/PlugIns/GPUPipelineWidget.appex/Contents/Info.plist")" = codes.lonestar.gpupipeline.widget
 case "${SIGNING_MODE:-development}" in
   development) ;;
   payload|release) "$ROOT/scripts/sign_macos_payload.sh" "$STAGE" ;;
