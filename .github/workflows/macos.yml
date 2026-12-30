@@ -43,7 +43,18 @@ jobs:
           path: |
             build/reports/**/*.json
             build/reports/**/*.html
-      - run: scripts/package_macos.sh
+      - name: Build development installer
+        if: "!startsWith(github.ref, 'refs/tags/')"
+        run: scripts/package_macos.sh
+      - name: Sign and notarize tagged installer
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          LSO_IDENTITIES_P12: ${{ secrets.LSO_IDENTITIES_P12 }}
+          LSO_P12_PASSWORD: ${{ secrets.LSO_P12_PASSWORD }}
+          LSO_NOTARY_KEY: ${{ secrets.LSO_NOTARY_KEY }}
+          LSO_KEY_ID: ${{ secrets.LSO_KEY_ID }}
+          LSO_ISSUER_ID: ${{ secrets.LSO_ISSUER_ID }}
+        run: scripts/build_signed_ci.sh
       - name: Verify installer payload and service
         run: |
           (cd dist && shasum -a 256 -c *.pkg.sha256)
@@ -75,6 +86,6 @@ jobs:
         run: |
           sha256sum -c *.pkg.sha256
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "GPU Pipeline $GITHUB_REF_NAME" --prerelease \
-            --notes "Unsigned test installer for Apple Silicon, macOS 14+. Gatekeeper may block installation. Installs the service and widget host for the signed-in user. Add GPU Pipeline via Edit Widgets. Models are separate." \
+            --title "GPU Pipeline $GITHUB_REF_NAME" \
+            --notes "Signed and notarized installer for Apple Silicon, macOS 14+. Installs the service and widget host for the signed-in user. Add GPU Pipeline via Edit Widgets. Models are separate." \
             *.pkg *.pkg.sha256

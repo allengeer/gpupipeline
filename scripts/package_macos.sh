@@ -70,6 +70,11 @@ xcodebuild -project "$ROOT/SwiftClient/GPUPipelineDesktop.xcodeproj" \
 APP=GPUPipelineDesktop.app
 ditto "$ROOT/build/mac/Build/Products/Release/$APP" "$STAGE/$APP"
 test -d "$STAGE/$APP/Contents/PlugIns/GPUPipelineWidget.appex"
+case "${SIGNING_MODE:-development}" in
+  development) ;;
+  payload|release) "$ROOT/scripts/sign_macos_payload.sh" "$STAGE" ;;
+  *) echo "Unknown SIGNING_MODE" >&2; exit 1 ;;
+esac
 codesign --verify --deep --strict "$STAGE/$APP"
 rm -f "$DIST/$NAME.zip"
 (cd "$DIST" && /usr/bin/zip -qy -r -X "$NAME.zip" "$NAME")
@@ -101,5 +106,8 @@ sed -i '' '/<installer-gui-script/a\
     <conclusion file="conclusion.html"/>
 ' "$WORK/Distribution"
 productbuild --distribution "$WORK/Distribution" --resources "$ROOT/packaging/resources" --package-path "$WORK" "$DIST/$NAME.pkg"
+if [[ "${SIGNING_MODE:-development}" == release ]]; then
+  "$ROOT/scripts/sign_macos_installer.sh" "$DIST/$NAME.pkg"
+fi
 (cd "$DIST" && for file in "$NAME.zip" "$NAME.pkg"; do shasum -a 256 "$file" > "$file.sha256"; done)
 echo "Created $DIST/$NAME.pkg and ZIP"
