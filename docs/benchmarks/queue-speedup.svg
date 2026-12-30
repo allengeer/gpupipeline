@@ -1,23 +1,86 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1040" viewBox="0 0 1600 1040" role="img" aria-labelledby="title desc"><title id="title">How GPU Pipeline saves time by reusing models</title><desc id="desc">Sports highlights round two. FIFO runs jobs 1 through 20 in order in 22.34 seconds. GPU Pipeline groups the same jobs by model in 9.44 seconds, reducing model loads from 20 to 5.</desc>
-<rect x="0" y="0" width="1600" height="1040" rx="0" fill="#0c1625"/>
-<text x="64" y="61" fill="#64edc0" font-family="Arial, sans-serif" font-size="21" font-weight="700" text-anchor="start" letter-spacing="2">GPU PIPELINE    /    SCHEDULING</text>
-<text x="1536" y="61" fill="#b4c4d7" font-family="Arial, sans-serif" font-size="19" font-weight="700" text-anchor="end" letter-spacing="1">SPORTS HIGHLIGHTS     •     ROUND 2     /     M4 MAX</text>
-<text x="61" y="146" fill="#f6f8fc" font-family="Arial, sans-serif" font-size="66" font-weight="700" text-anchor="start" letter-spacing="0">Same 20 jobs. Fewer model loads.</text>
-<text x="64" y="197" fill="#b4c4d7" font-family="Arial, sans-serif" font-size="29" font-weight="400" text-anchor="start" letter-spacing="0">Each cube is a job, numbered by arrival. Its color identifies the model it needs.</text>
+<g transform="translate(54 18) scale(.283)">
+  <defs>
+    <linearGradient id="body" x2="0.35" y2="1">
+      <stop stop-color="#344E76"/><stop offset=".53" stop-color="#142743"/><stop offset="1" stop-color="#071125"/>
+    </linearGradient>
+    <linearGradient id="rim" x2="0" y2="1">
+      <stop stop-color="#6582A6"/><stop offset="1" stop-color="#182844"/>
+    </linearGradient>
+  </defs>
+  <rect x="47" y="51" width="418" height="418" rx="98" fill="#000" opacity=".14"/>
+  <rect x="48" y="48" width="416" height="416" rx="96" fill="url(#body)" stroke="url(#rim)" stroke-width="3"/>
+  <g transform="translate(66 66) scale(.95)">
+<defs>
+  <linearGradient id="silver" x1="0" y1=".3" x2="1" y2=".6">
+    <stop stop-color="#7389AC"/><stop offset=".16" stop-color="#EAF4FF"/><stop offset=".34" stop-color="#FFF"/><stop offset=".65" stop-color="#ACBFD9"/><stop offset=".8" stop-color="#758BAC"/><stop offset="1" stop-color="#CBE0F3"/>
+  </linearGradient>
+  <linearGradient id="shell" x2=".24" y2="1">
+    <stop stop-color="#FBFDFF"/><stop offset=".55" stop-color="#CDDEF1"/><stop offset="1" stop-color="#738EB4"/>
+  </linearGradient>
+  <linearGradient id="glass" x2=".15" y2="1">
+    <stop stop-color="#344467"/><stop offset=".54" stop-color="#101932"/><stop offset="1" stop-color="#050B1B"/>
+  </linearGradient>
+  <linearGradient id="silk" x2=".25" y2="1">
+    <stop stop-color="#75FFE9"/><stop offset=".44" stop-color="#22D8CA"/><stop offset="1" stop-color="#00899C"/>
+  </linearGradient>
+  <radialGradient id="pearl" cx=".34" cy=".22" r=".8"><stop stop-color="#FFFFFF"/><stop offset=".43" stop-color="#C5E0F6"/><stop offset="1" stop-color="#587396"/></radialGradient>
+  <radialGradient id="light"><stop stop-color="#05FFEF" stop-opacity=".42"/><stop offset="1" stop-color="#00EEDD" stop-opacity="0"/></radialGradient>
+</defs>
+<g stroke-linejoin="round" stroke-linecap="round">
+  <!-- Dinner jacket and folded lapels -->
+  <path d="M54 376Q61 303 153 296H247Q339 303 346 376Q200 411 54 376" fill="url(#glass)" stroke="#516586" stroke-width="4"/>
+  <path d="M132 301L200 396L268 301Z" fill="url(#shell)"/>
+  <path d="M73 334L132 301L181 391L102 355L120 335ZM327 334L268 301L219 391L298 355L280 335Z" fill="#364969"/>
+  <path d="M99 316L134 296L180 390L122 330L139 324ZM301 316L266 296L220 390L278 330L261 324Z" fill="url(#glass)"/>
+  <circle cx="200" cy="371" r="6" fill="#0C142C"/>
+  <path d="M279 368l19-15 14 11Z" fill="#98FFF0"/>
+  <!-- Heat sinks -->
+  <rect x="16" y="150" width="368" height="94" rx="30" fill="url(#silver)" stroke="#213251" stroke-width="6"/>
+  <path d="M30 180v32m340-32v32" stroke="#142441" stroke-width="9"/>
+  <path d="M30 184v19m340-19v19" stroke="#5DFFEC" stroke-width="4"/>
+  <!-- Porcelain chassis -->
+  <rect x="45" y="99" width="310" height="200" rx="87" fill="url(#shell)" stroke="#172947" stroke-width="6"/>
+  <rect x="65" y="131" width="270" height="142" rx="65" fill="url(#glass)" stroke="#52698D" stroke-width="5"/>
+  <path d="M85 192Q87 149 140 149H260Q294 149 305 167Q173 158 85 206Z" fill="#fff" opacity=".08"/>
+  <!-- Silver cloche -->
+  <path d="M200 58V26" stroke="#7E96B5" stroke-width="16"/>
+  <ellipse cx="200" cy="25" rx="29" ry="19" fill="url(#pearl)" stroke="#243755" stroke-width="4"/>
+  <path d="M55 126C70 12 330 12 345 126Z" fill="url(#silver)" stroke="#233550" stroke-width="5"/>
+  <path d="M90 107Q114 64 188 59Q132 74 118 107Z" fill="#fff" opacity=".87"/>
+  <path d="M47 126H353" stroke="#14213B" stroke-width="29"/>
+  <path d="M47 124H353" stroke="url(#silver)" stroke-width="20"/>
+  <path d="M47 119H353" stroke="#FFF" stroke-width="3" opacity=".8"/>
+  <!-- Face -->
+  <ellipse cx="141" cy="200" rx="56" ry="60" fill="url(#light)"/>
+  <ellipse cx="259" cy="200" rx="56" ry="60" fill="url(#light)"/>
+  <g stroke="#7DFFED" stroke-width="23"><path d="M141 188V209M259 188V209"/></g>
+  <path d="M182 224Q200 244 218 224" stroke="#7DFFED" fill="none" stroke-width="9"/>
+  <path d="M102 221h14m168 0h14" stroke="#6597C2" stroke-width="6"/>
+  <!-- Bow tie -->
+  <path d="M195 317Q120 269 122 304L124 341Q126 366 195 332ZM205 317Q280 269 278 304L276 341Q274 366 205 332Z" fill="url(#silk)" stroke="#08243F" stroke-width="6"/>
+  <path d="M151 315L185 323L153 332L169 323ZM249 315L215 323L247 332L231 323Z" fill="#007A88"/>
+  <rect x="180" y="304" width="40" height="40" rx="13" fill="url(#silk)" stroke="#083451" stroke-width="5"/>
+</g>
+</g></g>
+<text x="219" y="61" fill="#007662" font-family="Arial, sans-serif" font-size="21" font-weight="700" text-anchor="start" letter-spacing="2">GPU PIPELINE    /    SCHEDULING</text>
+<text x="1536" y="61" fill="#41516a" font-family="Arial, sans-serif" font-size="19" font-weight="700" text-anchor="end" letter-spacing="1">SPORTS HIGHLIGHTS     •     ROUND 2     /     M4 MAX</text>
+<text x="216" y="139" fill="#10223b" font-family="Arial, sans-serif" font-size="60" font-weight="700" text-anchor="start" letter-spacing="0">Same 20 jobs. Fewer model loads.</text>
+<text x="64" y="197" fill="#41516a" font-family="Arial, sans-serif" font-size="29" font-weight="400" text-anchor="start" letter-spacing="0">Each cube is a job, numbered by arrival. Its color identifies the model it needs.</text>
 <rect x="64" y="235" width="24" height="24" rx="5" fill="#65c2ff"/>
-<text x="99" y="256" fill="#f6f8fc" font-family="Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" letter-spacing="0">Embedding</text>
+<text x="99" y="256" fill="#10223b" font-family="Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" letter-spacing="0">Embedding</text>
 <rect x="330" y="235" width="24" height="24" rx="5" fill="#c2a3ff"/>
-<text x="365" y="256" fill="#f6f8fc" font-family="Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" letter-spacing="0">Reranking</text>
+<text x="365" y="256" fill="#10223b" font-family="Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" letter-spacing="0">Reranking</text>
 <rect x="590" y="235" width="24" height="24" rx="5" fill="#ffbf68"/>
-<text x="625" y="256" fill="#f6f8fc" font-family="Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" letter-spacing="0">Depth estimation</text>
+<text x="625" y="256" fill="#10223b" font-family="Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" letter-spacing="0">Depth estimation</text>
 <rect x="922" y="235" width="24" height="24" rx="5" fill="#62e4be"/>
-<text x="957" y="256" fill="#f6f8fc" font-family="Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" letter-spacing="0">Frame interpolation</text>
+<text x="957" y="256" fill="#10223b" font-family="Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" letter-spacing="0">Frame interpolation</text>
 <rect x="1306" y="235" width="24" height="24" rx="5" fill="#ff8c9c"/>
-<text x="1341" y="256" fill="#f6f8fc" font-family="Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" letter-spacing="0">Upscaling</text>
-<rect x="64" y="297" width="1472" height="2" rx="0" fill="#2a3a50"/>
-<text x="64" y="354" fill="#f6f8fc" font-family="Arial, sans-serif" font-size="36" font-weight="700" text-anchor="start" letter-spacing="0">FIFO  /  Arrival order</text>
-<text x="1536" y="354" fill="#f6f8fc" font-family="Arial, sans-serif" font-size="33" font-weight="700" text-anchor="end" letter-spacing="0">20 model loads</text>
-<text x="64" y="396" fill="#b4c4d7" font-family="Arial, sans-serif" font-size="26" font-weight="400" text-anchor="start" letter-spacing="0">Every job needs a different model from the one before it.</text>
+<text x="1341" y="256" fill="#10223b" font-family="Arial, sans-serif" font-size="24" font-weight="700" text-anchor="start" letter-spacing="0">Upscaling</text>
+<rect x="64" y="297" width="1472" height="2" rx="0" fill="#b5c7d7"/>
+<text x="64" y="354" fill="#10223b" font-family="Arial, sans-serif" font-size="36" font-weight="700" text-anchor="start" letter-spacing="0">FIFO  /  Arrival order</text>
+<text x="1536" y="354" fill="#10223b" font-family="Arial, sans-serif" font-size="33" font-weight="700" text-anchor="end" letter-spacing="0">20 model loads</text>
+<text x="64" y="396" fill="#41516a" font-family="Arial, sans-serif" font-size="26" font-weight="400" text-anchor="start" letter-spacing="0">Every job needs a different model from the one before it.</text>
 <g transform="translate(64.0 426)">
 <polygon points="0,11 15,0 70,0 55,11" fill="#65c2ff"/>
 <polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
@@ -198,12 +261,12 @@
 <text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">20</text>
 </g>
 <rect x="1466.2" y="501" width="70" height="5" rx="2" fill="#ff8c9c"/>
-<rect x="64" y="544" width="1255" height="22" rx="11" fill="#29394e"/>
-<rect x="64" y="544" width="1255.0" height="22" rx="11" fill="#a9bad0"/>
-<text x="1536" y="568" fill="#f6f8fc" font-family="Arial, sans-serif" font-size="39" font-weight="700" text-anchor="end" letter-spacing="0">22.34 s</text>
-<text x="64" y="659" fill="#64edc0" font-family="Arial, sans-serif" font-size="36" font-weight="700" text-anchor="start" letter-spacing="0">GPU Pipeline  /  Scheduled order</text>
-<text x="1536" y="659" fill="#64edc0" font-family="Arial, sans-serif" font-size="33" font-weight="700" text-anchor="end" letter-spacing="0">5 model loads</text>
-<text x="64" y="701" fill="#b4c4d7" font-family="Arial, sans-serif" font-size="26" font-weight="400" text-anchor="start" letter-spacing="0">The scheduler runs independent jobs back to back while their model stays in memory.</text>
+<rect x="64" y="544" width="1255" height="22" rx="11" fill="#dce5ee"/>
+<rect x="64" y="544" width="1255.0" height="22" rx="11" fill="#637991"/>
+<text x="1536" y="568" fill="#10223b" font-family="Arial, sans-serif" font-size="39" font-weight="700" text-anchor="end" letter-spacing="0">22.34 s</text>
+<text x="64" y="659" fill="#007662" font-family="Arial, sans-serif" font-size="36" font-weight="700" text-anchor="start" letter-spacing="0">GPU Pipeline  /  Scheduled order</text>
+<text x="1536" y="659" fill="#007662" font-family="Arial, sans-serif" font-size="33" font-weight="700" text-anchor="end" letter-spacing="0">5 model loads</text>
+<text x="64" y="701" fill="#41516a" font-family="Arial, sans-serif" font-size="26" font-weight="400" text-anchor="start" letter-spacing="0">The scheduler runs independent jobs back to back while their model stays in memory.</text>
 <g transform="translate(64.0 731)">
 <polygon points="0,11 15,0 70,0 55,11" fill="#65c2ff"/>
 <polygon points="0,11 15,0 70,0 55,11" fill="#ffffff40"/>
@@ -369,12 +432,12 @@
 <rect x="0" y="11" width="55" height="53" rx="0" fill="#ff8c9c"/>
 <text x="27.5" y="48" fill="#0c1625" font-family="Arial, sans-serif" font-size="30" font-weight="700" text-anchor="middle" letter-spacing="0">20</text>
 </g>
-<rect x="64" y="849" width="1255" height="22" rx="11" fill="#29394e"/>
-<rect x="64" y="849" width="530.3727298284317" height="22" rx="11" fill="#64edc0"/>
-<text x="1536" y="873" fill="#64edc0" font-family="Arial, sans-serif" font-size="39" font-weight="700" text-anchor="end" letter-spacing="0">9.44 s</text>
-<text x="956.6863649142159" y="839" fill="#64edc0" font-family="Arial, sans-serif" font-size="23" font-weight="700" text-anchor="middle" letter-spacing="0">12.90 seconds saved</text>
-<rect x="64" y="910" width="1472" height="2" rx="0" fill="#2a3a50"/>
-<text x="64" y="975" fill="#64edc0" font-family="Arial, sans-serif" font-size="43" font-weight="700" text-anchor="start" letter-spacing="0">2.37× throughput</text>
-<text x="530" y="956" fill="#f6f8fc" font-family="Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" letter-spacing="0">The scheduler looks ahead up to 16 jobs and weighs model changes,</text>
-<text x="530" y="994" fill="#f6f8fc" font-family="Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" letter-spacing="0">priority and waiting time. Bars show elapsed time for this single trial.</text>
+<rect x="64" y="849" width="1255" height="22" rx="11" fill="#dce5ee"/>
+<rect x="64" y="849" width="530.3727298284317" height="22" rx="11" fill="#007662"/>
+<text x="1536" y="873" fill="#007662" font-family="Arial, sans-serif" font-size="39" font-weight="700" text-anchor="end" letter-spacing="0">9.44 s</text>
+<text x="956.6863649142159" y="839" fill="#007662" font-family="Arial, sans-serif" font-size="23" font-weight="700" text-anchor="middle" letter-spacing="0">12.90 seconds saved</text>
+<rect x="64" y="910" width="1472" height="2" rx="0" fill="#b5c7d7"/>
+<text x="64" y="975" fill="#007662" font-family="Arial, sans-serif" font-size="43" font-weight="700" text-anchor="start" letter-spacing="0">2.37× throughput</text>
+<text x="530" y="956" fill="#10223b" font-family="Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" letter-spacing="0">The scheduler looks ahead up to 16 jobs and weighs model changes,</text>
+<text x="530" y="994" fill="#10223b" font-family="Arial, sans-serif" font-size="25" font-weight="400" text-anchor="start" letter-spacing="0">priority and waiting time. Bars show elapsed time for this single trial.</text>
 </svg>
