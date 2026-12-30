@@ -1,10 +1,14 @@
 # GPU Pipeline
 
-GPU Pipeline is a per-user local inference service for multiple client applications. Clients connect over a permission-restricted Unix domain socket. The service owns model process lifecycle and serializes inference on the shared Apple Silicon GPU.
+**One Mac. Many AI apps. Fewer model reloads.**
 
-![GPU Pipeline app icon and sample widgets](gpupipeline-brand-sheet.png)
+GPU Pipeline gives your apps a shared queue for local AI inference on Apple Silicon. It can run jobs that use the model already in memory before switching models, while accounting for priority and how long each job has waited.
+
+In our [M4 Max retrieval benchmark](#retrieval-benchmark-on-apple-m4-max), GPU Pipeline completed the same 120 requests in **25.61 seconds instead of 50.35** by cutting model loads from 84 to 40 compared with first-in, first-out scheduling.
 
 ## Current implementation
+
+GPU Pipeline runs as a per-user service. Clients connect over a permission-restricted Unix domain socket. The service manages model processes and runs one inference request at a time.
 
 - `llama.cpp` models are started with `llama-server`, Metal layers enabled by the configured GPU-layer count, and a private loopback API key.
 - MLX models are started with `mlx_lm.server`.
@@ -328,3 +332,7 @@ and sends image inputs through chat completions. The generic API payload keeps
 modality-specific fields intact, allowing model adapters to consume audio,
 image, video-frame, embedding, reranking, and generated-audio outputs without
 coercing them to plain text.
+
+## Contributing
+
+Tried GPU Pipeline on another Mac? I’d love to hear how it went. See [CONTRIBUTING.md](CONTRIBUTING.md) for ways to help and what to expect when you open a pull request.
