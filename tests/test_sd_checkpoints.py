@@ -29,6 +29,12 @@ class SDTests(unittest.TestCase):
         self.cfg = RuntimeModel("sd", "sd-cli", str(self.path), 1, task="image-generation",
                                 sd_architecture="sdxl", sd_family="pony")
 
+    def test_unstyled_checkpoint_does_not_wait_for_catalog_scan(self):
+        catalog = Catalog([self.cfg], self.root / "loras.json")
+        with patch.object(catalog, "snapshot", side_effect=AssertionError("scan lock")):
+            self.assertEqual(catalog.resolve(self.cfg, {}), [])
+            self.assertEqual(catalog.resolve(self.cfg, {"loras": []}), [])
+
     def test_discovery(self):
         self.assertEqual(identify(self.path), "sdxl")
         folder = self.root / "sub"

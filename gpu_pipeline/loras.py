@@ -207,10 +207,12 @@ class Catalog:
                         adapters=[card(r, models) for r in rows.values()])
 
     def resolve(self, cfg, context, *, verify_files=True):
-        rows = self.snapshot()
         items = context.get("loras")
-        if "loras" not in context and getattr(cfg, "sd_architecture", None) and not cfg.lora_path:
+        # A catalog scan may hash many gigabytes. No adapter is needed here.
+        if getattr(cfg, "sd_architecture", None) and not cfg.lora_path and (
+                "loras" not in context or items == []):
             return []
+        rows = self.snapshot()
         if "loras" not in context:
             if cfg.name not in self.defaults:
                 raise ValueError("Configured LoRA missing or invalid")
