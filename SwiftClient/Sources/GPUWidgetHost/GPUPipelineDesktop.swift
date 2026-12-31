@@ -121,7 +121,7 @@ private struct AboutView: View {
                 Button("Check for Updates…") { updates.check(manual: true) }.buttonStyle(.borderedProminent)
             }
             Toggle("Check automatically", isOn: $automaticUpdates)
-            Link("Release notes", destination: URL(string: "https://github.com/allengeer/gpupipeline/releases")!)
+            Link("Release notes", destination: URL(string: "https://github.com/cogforce/gpupipeline/releases")!)
             Text("Lone Star Observatories LLC").font(.caption).foregroundStyle(.secondary)
         }.padding(24).frame(width: 330)
     }

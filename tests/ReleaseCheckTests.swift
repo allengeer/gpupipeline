@@ -13,7 +13,7 @@ struct ReleaseCheckTests {
         ]
         """.utf8)
         let latest = try PipelineRelease.latest(in: releases, installed: "0.9.9", skipping: nil)
-        precondition(latest?.download.absoluteString == "https://github.com/allengeer/gpupipeline/releases/download/v0.10.0/GPU-Pipeline-macos-arm64.pkg")
+        precondition(latest?.download.absoluteString == "https://github.com/cogforce/gpupipeline/releases/download/v0.10.0/GPU-Pipeline-macos-arm64.pkg")
         for (installed, skipped) in [("0.3.0", "v0.10.0"), ("0.10.0", ""), ("1.0.0", "")] {
             let result = try PipelineRelease.latest(in: releases, installed: installed, skipping: skipped)
             precondition(result == nil)
