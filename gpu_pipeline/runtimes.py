@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from .backend import ModelSpec
+from .capabilities import Evidence, snapshot
 from .types import InferenceOutput
 
 
@@ -342,6 +343,8 @@ class LocalRuntimeBackend:
         self._active: _Process | None = None
         self.max_resident_models = 1
         from .loras import Catalog
+        self.evidence = Evidence()
+        self._loaded_identity = None
         self.loras = Catalog(models, log_dir.parent / "loras.json")
         self._budget_bytes = 0
         self._load_lock = asyncio.Lock()
@@ -386,6 +389,7 @@ class LocalRuntimeBackend:
                 from .image_jobs import executable
                 executable()
                 return
+            self._loaded_identity = (await asyncio.to_thread(snapshot, cfg))[0]
             port = _free_port()
             base = f"http://127.0.0.1:{port}/v1"
             env = {**os.environ, "HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1"}
@@ -552,6 +556,20 @@ class LocalRuntimeBackend:
         self._active = None
 
     async def infer(self, model: str, context: Any) -> Any:
+        # An explicit layer list can switch a server alias to sd-cli.
+        # Only the configured execution route can earn evidence for this alias.
+        if model not in self.models or self.one_shot(model, context) != self.one_shot(model, None):
+            return await self._infer(model, context)
+        cfg = self.models[model]
+        before = self._loaded_identity
+        if self.one_shot(model, context):
+            before = (await asyncio.to_thread(snapshot, cfg))[0]
+        result = await self._infer(model, context)
+        if isinstance(result, InferenceOutput):
+            await asyncio.to_thread(self.evidence.observe, cfg, before, result.text)
+        return result
+
+    async def _infer(self, model: str, context: Any) -> Any:
         if model in self.models and self.one_shot(model, context):
             from .image_jobs import run
             stop = threading.Event()

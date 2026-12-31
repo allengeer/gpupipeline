@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from .capabilities import descriptor, modalities
 from .chains import Step, validate_chain
 from .inputs import constraints, resolve_inputs
 from .metrics import SystemMetrics
@@ -49,6 +50,17 @@ class PipelineService:
         self._server: asyncio.AbstractServer | None = None
         self._lock = asyncio.Lock()
         self._closing = False
+
+    def _models(self):
+        evidence = getattr(self.pipeline.backend, "evidence", None)
+        return [
+            dict(name=name, input_constraints=constraints(cfg), runtime=cfg.runtime, path=cfg.path,
+                 task=getattr(cfg, "task", "chat"), modalities=modalities(cfg),
+                 memory_bytes=cfg.memory_bytes, context_size=cfg.context_size,
+                 result=descriptor(cfg), verification=evidence.describe(cfg) if evidence else
+                 dict(state="unverified", reason="no_matching_run"))
+            for name, cfg in self.pipeline.backend.models.items()
+        ]
 
     async def serve_forever(self) -> None:
         self.socket_path.parent.mkdir(parents=True, exist_ok=True)
@@ -116,12 +128,7 @@ class PipelineService:
                                                  message.get("revision"))
                 await self._send(writer, result)
             elif op == "models":
-                await self._send(writer, {"models": [
-                    {"name": name, "input_constraints": constraints(cfg), "runtime": cfg.runtime, "path": cfg.path,
-                     "task": getattr(cfg, "task", "chat"), "modalities": list(getattr(cfg, "modalities", ("text",))),
-                     "memory_bytes": cfg.memory_bytes, "context_size": cfg.context_size}
-                    for name, cfg in self.pipeline.backend.models.items()
-                ]})
+                await self._send(writer, {"models": await asyncio.to_thread(self._models)})
             elif op == "status":
                 model_specs = self.pipeline.backend.models
                 await self._send(writer, {
@@ -134,7 +141,7 @@ class PipelineService:
                     "loading_model": self.pipeline.loading_model,
                     "models": [
                         {"name": name, "runtime": spec.runtime, "path": spec.path,
-                         "task": getattr(spec, "task", "chat"), "modalities": list(getattr(spec, "modalities", ("text",))),
+                         "task": getattr(spec, "task", "chat"), "modalities": modalities(spec),
                          "memory_bytes": spec.memory_bytes, "context_size": spec.context_size}
                         for name, spec in model_specs.items()
                     ],

@@ -117,6 +117,13 @@ public struct ModelInfo: Decodable, Sendable {
     public let task: String?
     public let modalities: [String]?
     public let input_constraints: ModelInputConstraints?
+    public let result: PipelineJSONValue?
+    public struct Verification: Decodable, Sendable {
+        public let state: String
+        public let reason, scope: String?
+        public let checked_at: Double?
+    }
+    public let verification: Verification?
 }
 
 public enum PipelineClientError: Error, LocalizedError {
