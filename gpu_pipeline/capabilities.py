@@ -3,7 +3,9 @@ import math
 import os
 import re
 import shutil
+import subprocess
 import sys
+import tempfile
 import time
 import wave
 from pathlib import Path
@@ -132,6 +134,28 @@ def _file(value, prefix):
         return stream.read(len(prefix)) == prefix
 
 
+def _png(path, expected=None):
+    if not _file(path, b"\x89PNG\r\n\x1a\n"):
+        return False
+    with open(path, "rb") as stream:
+        header = stream.read(24)
+        if len(header) != 24 or header[12:16] != b"IHDR":
+            return False
+        dimensions = tuple(int.from_bytes(header[i:i+4], "big") for i in (16, 20))
+        if not all(dimensions) or (expected and expected != dimensions):
+            return False
+        stream.seek(-12, 2)
+        if stream.read() != b"\0\0\0\0IEND\xaeB\x60\x82":
+            return False
+    # Force a pixel decode with the system image tool, without changing the source.
+    with tempfile.TemporaryDirectory() as root:
+        target = Path(root) / "probe.png"
+        proc = subprocess.run(["/usr/bin/sips", "-Z", "32", "-s", "format", "png",
+                               str(Path(path).absolute()), "--out", str(target)],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
+        return proc.returncode == 0 and target.is_file() and target.stat().st_size > 32
+
+
 def validated(cfg, output):
     desc = descriptor(cfg)
     kind = desc["kind"]
@@ -149,9 +173,8 @@ def validated(cfg, output):
         return False
     if kind == "summary":
         return True
-    png = b"\x89PNG\r\n\x1a\n"
     if kind == "files":
-        return all(_file(output["maps"][k], png) for k in MAPS) and _file(output["height_npy"], b"\x93NUMPY")
+        return all(_png(output["maps"][k]) for k in MAPS) and _file(output["height_npy"], b"\x93NUMPY")
     if kind != "file":
         return False
     path = output.get("path")
@@ -162,14 +185,7 @@ def validated(cfg, output):
             return audio.getnframes() > 0 and bool(audio.readframes(1))
     if cfg.task == "3d-reconstruction":
         return _file(path, b"ply\n") and output.get("gaussian_count", 0) > 0
-    if not _file(path, png):
-        return False
-    with open(path, "rb") as stream:
-        header = stream.read(24)
-        stream.seek(-12, 2)
-        return (header[12:16] == b"IHDR" and stream.read() == b"\0\0\0\0IEND\xaeB\x60\x82"
-                and int.from_bytes(header[16:20], "big") == output["width"] > 0
-                and int.from_bytes(header[20:24], "big") == output["height"] > 0)
+    return _png(path, (output["width"], output["height"]))
 
 
 class Evidence:
@@ -188,7 +204,7 @@ class Evidence:
     def observe(self, cfg, before, output):
         try:
             self._observe(cfg, before, output)
-        except (KeyError, TypeError, ValueError, OSError, EOFError, wave.Error, OverflowError):
+        except (KeyError, TypeError, ValueError, OSError, EOFError, wave.Error, OverflowError, subprocess.TimeoutExpired):
             # Tracking must never turn a completed inference into an error.
             return
 

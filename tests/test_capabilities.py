@@ -64,3 +64,30 @@ class CapabilitiesTests(unittest.TestCase):
         output["applied"] = [dict(id=digest(self.weights))]
         self.evidence.observe(cfg, before, output)
         self.assertEqual(self.evidence.describe(cfg)["state"], "verified")
+
+    def test_truncated_image_and_maps(self):
+        from gpu_pipeline.image_jobs import MAPS
+        path = next(Path("gpu_pipeline/previews").glob("*.png"))
+        data = path.read_bytes()
+        self.weights.write_bytes(data[:33] + data[-12:])
+        cfg = replace(self.cfg, task="image-upscale")
+        self.assertFalse(validated(cfg, dict(path=str(self.weights), width=512, height=512)))
+        self.weights.write_bytes(data[:8])
+        maps = {k: str(self.weights) for k in MAPS}
+        npy = self.weights.with_suffix(".npy")
+        npy.write_bytes(b"\x93NUMPY")
+        self.assertFalse(validated(replace(cfg, task="material-maps"), dict(maps=maps, height_npy=str(npy))))
+
+    def test_cli_bypass_does_not_verify_server(self):
+        import asyncio
+        from gpu_pipeline.runtimes import LocalRuntimeBackend
+        from gpu_pipeline.types import InferenceOutput
+        cfg = replace(self.cfg, runtime="stable-diffusion.cpp", task="image-generation",
+                      sdcpp_llm_path=str(self.weights), sdcpp_vae_path=str(self.weights))
+        backend = LocalRuntimeBackend([cfg], log_dir=self.weights.parent)
+        path = next(Path("gpu_pipeline/previews").glob("*.png"))
+        output = InferenceOutput(text=dict(path=str(path), width=512, height=512, applied=[]))
+        with patch.object(backend, "_infer", return_value=output), patch(
+                "gpu_pipeline.capabilities._runtime", return_value="/usr/bin/true"):
+            asyncio.run(backend.infer(cfg.name, {"loras": []}))
+            self.assertEqual(backend.evidence.describe(cfg)["state"], "unverified")

@@ -556,7 +556,9 @@ class LocalRuntimeBackend:
         self._active = None
 
     async def infer(self, model: str, context: Any) -> Any:
-        if model not in self.models:
+        # An explicit layer list can switch a server alias to sd-cli.
+        # Only the configured execution route can earn evidence for this alias.
+        if model not in self.models or self.one_shot(model, context) != self.one_shot(model, None):
             return await self._infer(model, context)
         cfg = self.models[model]
         before = self._loaded_identity
