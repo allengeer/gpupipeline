@@ -2,7 +2,7 @@
 
 **One Mac. Many AI apps. Fewer model reloads.**
 
-<a href="https://github.com/allengeer/gpupipeline/wiki/Mixed-Queue-Experiment">
+<a href="https://github.com/cogforce/gpupipeline/wiki/Mixed-Queue-Experiment">
   <img width="100%" src="docs/benchmarks/robot-race.png" alt="A sweating old robot struggles with eight alternating blocks. The GPU Pipeline robot races ahead carrying four blue blocks on one tray and four orange blocks on the other.">
 </a>
 
@@ -12,15 +12,15 @@ In our [M4 Max retrieval benchmark](#retrieval-benchmark-on-apple-m4-max), GPU P
 
 ## Install with Homebrew
 
-Use the [shared Homebrew tap](https://github.com/allengeer/brews) on Apple Silicon with macOS 14 or later.
+Use the [shared Homebrew tap](https://github.com/cogforce/brews) on Apple Silicon with macOS 14 or later.
 
 ```sh
-brew tap allengeer/brews https://github.com/allengeer/brews.git
-brew trust --cask allengeer/brews/gpu-pipeline
-brew install --cask allengeer/brews/gpu-pipeline
+brew tap cogforce/brews https://github.com/cogforce/brews.git
+brew trust --cask cogforce/brews/gpu-pipeline
+brew install --cask cogforce/brews/gpu-pipeline
 ```
 
-Skip the trust command if your Homebrew version doesn’t support it. If you already installed GPU Pipeline outside Homebrew, keep using the original installer. For a previous tap, see the [migration guide](https://github.com/allengeer/brews#moving-from-separate-taps).
+Skip the trust command if your Homebrew version doesn’t support it. If you already installed GPU Pipeline outside Homebrew, keep using the original installer. For a previous tap, see the [migration guide](https://github.com/cogforce/brews#moving-from-separate-taps).
 
 ### Manage the Homebrew installation
 
@@ -30,10 +30,10 @@ To upgrade, run
 
 ```sh
 brew update
-brew upgrade --cask allengeer/brews/gpu-pipeline
+brew upgrade --cask cogforce/brews/gpu-pipeline
 ```
 
-To uninstall, run `brew uninstall --cask allengeer/brews/gpu-pipeline`. Keep the [shared tap](https://github.com/allengeer/brews) if you use its other casks. [View the cask definition](https://github.com/allengeer/brews/blob/main/Casks/gpu-pipeline.rb).
+To uninstall, run `brew uninstall --cask cogforce/brews/gpu-pipeline`. Keep the [shared tap](https://github.com/cogforce/brews) if you use its other casks. [View the cask definition](https://github.com/cogforce/brews/blob/main/Casks/gpu-pipeline.rb).
 
 ## Editing images with Klein and LoRAs
 
@@ -75,7 +75,7 @@ GPU Pipeline's default scheduler delivered **1.97× the throughput of first-in, 
 
 Times are medians of four six-request batches per policy. Interleaved jobs benefited most. The newsroom batch already grouped requests by model and ran about 1% slower with the default scheduler. These measurements isolate scheduling within GPU Pipeline on one Mac.
 
-[See all 240 request timings, test conditions and reproduction code](https://github.com/allengeer/gpupipeline/wiki/Retrieval-Experiment).
+[See all 240 request timings, test conditions and reproduction code](https://github.com/cogforce/gpupipeline/wiki/Retrieval-Experiment).
 
 ## Five models in a 20-job queue
 
@@ -100,9 +100,9 @@ Each color represents a model. Running jobs 1, 3 and 5 together, then 2, 4 and 6
   <img src="docs/benchmarks/queue-banner.png" alt="Six jobs alternate between blue and orange. GPU Pipeline groups matching colors so the queue pauses only once to switch models.">
 </picture>
 
-[See the measured 20-job example](https://github.com/allengeer/gpupipeline/wiki/Benchmarks#how-reordering-saves-time)
+[See the measured 20-job example](https://github.com/cogforce/gpupipeline/wiki/Benchmarks#how-reordering-saves-time)
 
-[Detailed results, priority latency and reproduction steps](https://github.com/allengeer/gpupipeline/wiki/Mixed-Queue-Experiment) · [400 job timings](docs/benchmarks/mixed-queue.csv) · [Benchmark script](benchmarks/benchmark_mixed_queue.py)
+[Detailed results, priority latency and reproduction steps](https://github.com/cogforce/gpupipeline/wiki/Mixed-Queue-Experiment) · [400 job timings](docs/benchmarks/mixed-queue.csv) · [Benchmark script](benchmarks/benchmark_mixed_queue.py)
 
 ## Start the service
 
@@ -113,7 +113,7 @@ python3 -m pip install -e .
 gpu-pipeline init-config
 ```
 
-Download the [macOS installer](https://github.com/allengeer/gpupipeline/releases) for Apple Silicon, macOS 14+. Double-click the PKG to install private Python, start the scheduler and bridge, and open the menu-bar app. Choose **Edit Widgets → GPU Pipeline** on the desktop. The updated v0.3.1 installer is signed by Lone Star Observatories LLC and notarized by Apple. Models and inference engines are separate. See [installation and release instructions](packaging/README.md).
+Download the [macOS installer](https://github.com/cogforce/gpupipeline/releases) for Apple Silicon, macOS 14+. Double-click the PKG to install private Python, start the scheduler and bridge, and open the menu-bar app. Choose **Edit Widgets → GPU Pipeline** on the desktop. The updated v0.3.1 installer is signed by Lone Star Observatories LLC and notarized by Apple. Models and inference engines are separate. See [installation and release instructions](packaging/README.md).
 
 
 Edit `~/Library/Application Support/GPU Pipeline/config.json`, set model paths and memory estimates, then start the foreground service:
