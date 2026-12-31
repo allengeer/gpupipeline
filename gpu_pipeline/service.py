@@ -14,6 +14,7 @@ from typing import Any
 from .capabilities import descriptor, modalities
 from .chains import Step, validate_chain
 from .inputs import constraints, resolve_inputs
+from .queue_store import QueueStore
 from .metrics import SystemMetrics
 from .pipeline import InferencePipeline, PipelineConfig
 from .runtimes import LocalRuntimeBackend, load_runtime_config
@@ -43,13 +44,16 @@ def _result_dict(result: RequestResult) -> dict[str, Any]:
 class PipelineService:
     """Per-user Unix-socket service for multiple local client applications."""
 
-    def __init__(self, pipeline: InferencePipeline, socket_path: str | Path):
+    def __init__(self, pipeline: InferencePipeline, socket_path: str | Path, *, durable: bool = False):
+        self.durable = durable
+        self.store = None
         self.pipeline = pipeline
         self.socket_path = Path(socket_path).expanduser()
         self.jobs: dict[str, _Job] = {}
         self._server: asyncio.AbstractServer | None = None
         self._lock = asyncio.Lock()
         self._closing = False
+        self._storage_error = None
 
     def _models(self):
         evidence = getattr(self.pipeline.backend, "evidence", None)
@@ -57,13 +61,23 @@ class PipelineService:
             dict(name=name, input_constraints=constraints(cfg), runtime=cfg.runtime, path=cfg.path,
                  task=getattr(cfg, "task", "chat"), modalities=modalities(cfg),
                  memory_bytes=cfg.memory_bytes, context_size=cfg.context_size,
-                 result=descriptor(cfg), verification=evidence.describe(cfg) if evidence else
+                 architecture=getattr(cfg, "sd_architecture", None), family=getattr(cfg, "sd_family", None),
+                 revision=getattr(cfg, "revision", None), result=descriptor(cfg), verification=evidence.describe(cfg) if evidence else
                  dict(state="unverified", reason="no_matching_run"))
             for name, cfg in self.pipeline.backend.models.items()
         ]
 
     async def serve_forever(self) -> None:
         self.socket_path.parent.mkdir(parents=True, exist_ok=True)
+        if self.durable:
+            self.store = QueueStore(Path(str(self.socket_path) + ".sqlite3"))
+        try:
+            await self._serve()
+        finally:
+            if self.store:
+                self.store.close()
+
+    async def _serve(self):
         if self.socket_path.exists() or self.socket_path.is_socket():
             if not self.socket_path.is_socket():
                 raise RuntimeError(f"Refusing to replace non-socket path {self.socket_path}")
@@ -76,15 +90,26 @@ class PipelineService:
                 raise RuntimeError(f"GPU Pipeline is already listening at {self.socket_path}")
             self.socket_path.unlink()
         self._server = await asyncio.start_unix_server(
-            self._handle, path=str(self.socket_path), limit=MAX_MESSAGE_BYTES
+            self._handle, path=str(self.socket_path), limit=MAX_MESSAGE_BYTES, start_serving=False
         )
         os.chmod(self.socket_path, 0o600)
         await self.pipeline.start()
+        expiry = None
         try:
+            if self.store:
+                await self._restore()
+                expiry = asyncio.create_task(self._expire())
             async with self._server:
-                await self._server.serve_forever()
+                try:
+                    await self._server.serve_forever()
+                except asyncio.CancelledError:
+                    if self._storage_error:
+                        raise RuntimeError("Queue persistence failed") from self._storage_error
+                    raise
         finally:
             self._closing = True
+            if expiry:
+                expiry.cancel()
             self._server.close()
             await self._server.wait_closed()
             running = [job.task for job in self.jobs.values() if job.task and not job.task.done()]
@@ -170,10 +195,49 @@ class PipelineService:
             except (ConnectionError, BrokenPipeError):
                 pass
 
-    async def _submit(self, message: dict[str, Any], writer: asyncio.StreamWriter) -> None:
+    async def _expire(self):
+        while True:
+            await asyncio.sleep(3600)
+            self.store.purge()
+
+    async def _restore(self):
+        for message, progress, cancelled in self.store.pending():
+            key = message["request_id"]
+            model = message.get("model") or message["steps"][0]["model"]
+            if cancelled:
+                result = RequestResult(key, RequestStatus.CANCELLED, model=model)
+            else:
+                try:
+                    job, req, steps = await self._prepare(message, progress)
+                except (ValueError, KeyError, OSError, TypeError, RuntimeError, OverflowError) as exc:
+                    result = RequestResult(key, RequestStatus.FAILED, model=model,
+                                           error=str(exc), error_code="recovery_input_invalid")
+                else:
+                    if progress:
+                        job.steps = progress
+                    self._start(job, req, steps)
+                    continue
+            if progress:
+                for step in progress:
+                    if step["status"] == "pending":
+                        step["status"] = "skipped"
+                result.steps = progress
+            self._save(result, model)
+
+    def _save(self, result, model):
+        self.store.finish(result.request_id, dict(request_id=result.request_id, model=model,
+                          status=result.status.value, result=_result_dict(result)))
+
+    async def _prepare(self, message, progress=None):
         steps = None
         if message["op"] == "submit_chain":
-            steps = await asyncio.to_thread(validate_chain, message, self.pipeline.backend.models)
+            if progress:
+                # This chain already passed admission. Consumed input files may
+                # be gone. Resolve each remaining step against its current model.
+                steps = [Step(row["name"], row["model"], row.get("context", {}),
+                              row.get("inputs", {})) for row in message["steps"]]
+            else:
+                steps = await asyncio.to_thread(validate_chain, message, self.pipeline.backend.models)
             model, context = steps[0].model, None
         else:
             model = message.get("model")
@@ -191,7 +255,10 @@ class PipelineService:
         catalog = getattr(self.pipeline.backend, "loras", None)
         if catalog:
             stages = [(s.name, s.model, s.context) for s in steps] if steps else [(model, model, context)]
+            completed = {row["name"] for row in progress or [] if row["status"] == "succeeded"}
             for label, alias, settings in stages:
+                if label in completed:
+                    continue
                 spec = self.pipeline.backend.models[alias]
                 if isinstance(settings, dict) and ("loras" in settings or getattr(spec, "lora_path", None)):
                     try:
@@ -205,11 +272,36 @@ class PipelineService:
         job = _Job(request_id, model, RequestStatus.QUEUED.value, time.monotonic())
         if steps:
             job.steps = [{"name": step.name, "model": step.model, "status": "pending"} for step in steps]
+        return job, req, steps
+
+    def _start(self, job, req, steps):
+        self.jobs[job.request_id] = job
+        job.task = asyncio.create_task(self._execute(job, req, steps), name=f"inference-{job.request_id}")
+
+        if self.store:
+            job.task.add_done_callback(self._check_commit)
+
+    def _check_commit(self, task):
+        # A failed checkpoint must not leave a permanently stranded job.
+        # Close admission so launchd can reopen the last committed queue.
+        if not task.cancelled() and task.exception():
+            self._storage_error = task.exception()
+            self._closing = True
+            self._server.close()
+
+    async def _submit(self, message: dict[str, Any], writer: asyncio.StreamWriter) -> None:
+        job, req, steps = await self._prepare(message)
+        request_id = job.request_id
         async with self._lock:
+            if self._closing:
+                raise RuntimeError("service stopping")
             if request_id in self.jobs:
                 raise ValueError(f"duplicate request_id {request_id!r}")
-            self.jobs[request_id] = job
-        job.task = asyncio.create_task(self._execute(job, req, steps), name=f"inference-{request_id}")
+            if self.store:
+                if len(self.jobs) >= self.pipeline.config.max_queue_size:
+                    raise RuntimeError("Queue full")
+                self.store.accept(dict(message, request_id=request_id))
+            self._start(job, req, steps)
         await self._send(writer, {"event": "accepted", "request_id": request_id})
         # Keep this connection open for completion notification. If it disconnects,
         # the task continues and clients can reconnect with op=wait or op=get.
@@ -244,6 +336,9 @@ class PipelineService:
         else:
             outputs = {}
             for step, progress in zip(steps, job.steps):
+                if progress["status"] == "succeeded":
+                    outputs[step.name] = progress["result"]["output"]
+                    continue
                 job.model = step.model
                 request.model = step.model
                 try:
@@ -251,12 +346,14 @@ class PipelineService:
                     request.context = await asyncio.to_thread(
                         resolve_inputs, self.pipeline.backend.models[step.model], context)
                     result = await self._run_step(job, request, progress)
-                except (OSError, ValueError, TypeError, OverflowError, RuntimeError) as exc:
+                except (KeyError, OSError, ValueError, TypeError, OverflowError, RuntimeError) as exc:
                     result = RequestResult(job.request_id, RequestStatus.FAILED, model=step.model,
                                            error=str(exc), error_code="invalid_step_input")
                 progress.update(status=result.status.value, result=_result_dict(result))
                 if result.status != RequestStatus.SUCCEEDED:
                     break
+                if self.store and step is not steps[-1]:
+                    self.store.checkpoint(job.request_id, job.steps)
                 outputs[step.name] = result.output
                 if job.cancel_requested and step is not steps[-1]:
                     result = RequestResult(job.request_id, RequestStatus.CANCELLED, model=step.model)
@@ -268,17 +365,25 @@ class PipelineService:
             result.total_seconds = time.monotonic() - job.submitted_at
             for field in ("queued_seconds", "execution_seconds", "model_load_seconds", "inference_seconds"):
                 setattr(result, field, sum(step.get("result", {}).get(field, 0) for step in job.steps))
+        if self.store:
+            self._save(result, job.model)
+            self.jobs.pop(job.request_id)
         job.result = result
         job.status = result.status.value
         return result
 
     async def _get(self, message: dict[str, Any], writer: asyncio.StreamWriter, *, wait: bool) -> None:
         request_id = str(message.get("request_id", ""))
+        if self._closing:
+            raise RuntimeError("service stopping")
         job = self.jobs.get(request_id)
         if job is None:
-            await self._send(writer, {"error": "unknown request_id"})
+            saved = self.store.lookup(request_id) if self.store else None
+            await self._send(writer, saved or {"error": "unknown request_id"})
             return
         if message.get("op") == "cancel" and job.result is None:
+            if self.store:
+                self.store.cancel(request_id)
             job.cancel_requested = True
             self.pipeline.cancel(request_id)
         if wait and job.task is not None:
@@ -322,7 +427,7 @@ async def run_service(config_path: Path, socket_path: Path) -> None:
     timeout = float(json.loads(config_path.read_text()).get("pressure_timeout_seconds", 60))
     pipeline = InferencePipeline(backend, PipelineConfig(pressure_timeout_seconds=timeout),
                                  metrics=SystemMetrics())
-    service = PipelineService(pipeline, socket_path)
+    service = PipelineService(pipeline, socket_path, durable=True)
     loop = asyncio.get_running_loop()
     stop = asyncio.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -331,7 +436,9 @@ async def run_service(config_path: Path, socket_path: Path) -> None:
         except NotImplementedError:
             pass
     task = asyncio.create_task(service.serve_forever())
-    await stop.wait()
+    stopping = asyncio.create_task(stop.wait())
+    await asyncio.wait([task, stopping], return_when=asyncio.FIRST_COMPLETED)
+    stopping.cancel()
     if service._server:
         service._server.close()
     task.cancel()
@@ -346,18 +453,34 @@ def main() -> None:
 
     default_config, default_socket = default_paths()
     parser = argparse.ArgumentParser(prog="gpu-pipeline")
-    parser.add_argument("command", choices=("serve", "init-config", "discover"))
+    parser.add_argument("command", choices=("serve", "init-config", "discover", "convert-sd", "doctor"))
     parser.add_argument("roots", nargs="*", type=Path, metavar="folder")
     parser.add_argument("--apply", action="store_true", help="confirm discovery additions interactively")
     parser.add_argument("--config", type=Path, default=default_config)
     parser.add_argument("--socket", type=Path, default=default_socket)
+    parser.add_argument("--sd-family", help="confirm lineage for a single SD checkpoint")
+    parser.add_argument("--converter", type=Path)
     args = parser.parse_intermixed_args()
+    if args.command == "doctor":
+        from .capabilities import Evidence
+        models, _ = load_runtime_config(args.config.expanduser())
+        report = {m.name: Evidence().describe(m) for m in models}
+        print(json.dumps(report, indent=2))
+        if any(r["state"] == "blocked" for r in report.values()):
+            raise SystemExit(1)
+        return
+    if args.command == "convert-sd":
+        from .sd_checkpoints import convert
+        if len(args.roots) != 1:
+            parser.error("choose one Diffusers folder")
+        print(convert(args.roots[0], args.converter))
+        return
     if args.command == "discover":
         from .discovery import discover_cli
         if not args.roots:
             parser.error("discover requires at least one model folder")
         try:
-            discover_cli(args.config.expanduser(), args.roots, args.apply)
+            discover_cli(args.config.expanduser(), args.roots, args.apply, args.sd_family)
         except (ValueError, OSError, EOFError) as exc:
             parser.error(str(exc))
         return

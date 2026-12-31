@@ -109,6 +109,7 @@ public struct ModelInputConstraints: Decodable, Sendable {
 }
 
 public struct ModelInfo: Decodable, Sendable {
+    public let architecture, family, revision: String?
     public let name: String
     public let runtime: String
     public let path: String

@@ -25,6 +25,9 @@ def _execute(cmd, *, cwd):
 def run(cfg, context, *, runner=_execute, catalog=None):
     if not isinstance(context, dict):
         raise ValueError("Expected an image job object")
+    if cfg.task == "video-generation":
+        from .wan import render
+        return render(cfg, context, runner)
     if cfg.task == "image-generation":
         return styled(cfg, context, runner=runner, catalog=catalog)
     source = context.get("image")
@@ -118,6 +121,9 @@ def styled(cfg, context, *, runner=_execute, catalog=None):
     context = resolve_inputs(cfg, context)
     extra = context.keys() - {"prompt", "text", "width", "height", "image_paths", "loras",
                               "seed", "steps", "guidance"}
+    sd = getattr(cfg, "sd_architecture", None)
+    if sd:
+        extra -= {"negative_prompt", "sampler", "strength", "allow_cross_lineage", "mask_path"}
     if extra:
         raise ValueError(f"Unsupported edit settings: {sorted(extra)}")
     adapters = catalog.resolve(cfg, context)
@@ -129,14 +135,50 @@ def styled(cfg, context, *, runner=_execute, catalog=None):
     refs = context.get("image_paths", [])
     w, h = (int(context.get(k, 512)) for k in ("width", "height"))
     seed = number(context.get("seed", 42), 0, 2147483647, "seed")
-    steps = number(context.get("steps", 4), 1, 100, "steps")
-    guidance = number(context.get("guidance", 1), 0, 30, "guidance")
+    steps = number(context.get("steps", 24 if sd else 4), 1, 100, "steps")
+    guidance = number(context.get("guidance", 7 if sd else 1), 0, 30, "guidance")
     if type(seed) is not int or type(steps) is not int:
         raise ValueError("seed and steps must be integers")
     weights = [cfg.path, cfg.sdcpp_vae_path, cfg.sdcpp_llm_path]
+    options = {}
+    if sd:
+        from .sd_checkpoints import identify
+        if identify(Path(cfg.path).expanduser()) != sd:
+            raise ValueError("Checkpoint architecture mismatch")
+        sampler = context.get("sampler", "euler")
+        if sampler not in ("euler", "euler_a", "heun", "dpm2", "dpm++2m"):
+            raise ValueError("Unsupported sampler")
+        negative = context.get("negative_prompt", "")
+        if not isinstance(negative, str) or "<lora:" in negative.lower():
+            raise ValueError("Invalid negative prompt")
+        options.update(negative_prompt=negative, sampler=sampler)
+        if refs:
+            options["strength"] = number(context.get("strength", 0.65), 0, 1, "strength")
+        elif "strength" in context:
+            raise ValueError("Image strength requires an initial image")
+        if "mask_path" in context:
+            if not refs or not isinstance(context["mask_path"], str):
+                raise ValueError("Mask requires an initial image")
+            mask = Path(context["mask_path"]).expanduser().resolve()
+            from .capabilities import _png
+            if not _png(str(mask), (w, h)) or not _png(refs[0], (w, h)):
+                raise ValueError("Mask and initial image must be PNGs matching output dimensions")
+            options["mask_path"] = str(mask)
+        weights = [cfg.path] + ([cfg.sdcpp_vae_path] if cfg.sdcpp_vae_path else [])
     if not all(p and Path(p).expanduser().is_file() for p in weights):
         raise ValueError("Configure Klein diffusion, VAE and text encoder files")
-    model, vae, llm = [str(Path(p).expanduser().resolve()) for p in weights]
+    model = str(Path(cfg.path).expanduser().resolve())
+    if sd:
+        args = ["-m", model, "--sampling-method", sampler, "-n", negative]
+        if cfg.sdcpp_vae_path:
+            args += ["--vae", str(Path(cfg.sdcpp_vae_path).expanduser().resolve())]
+        if refs:
+            args += ["-i", refs[0], "--strength", str(options["strength"])]
+            if "mask_path" in options:
+                args += ["--mask", options["mask_path"]]
+    else:
+        args = ["--diffusion-model", model, "--vae", str(Path(cfg.sdcpp_vae_path).expanduser().resolve()),
+                "--llm", str(Path(cfg.sdcpp_llm_path).expanduser().resolve())]
     job = HOME / "generated-images" / uuid.uuid4().hex
     job.mkdir(parents=True, mode=0o700)
     path = job / "result.png"
@@ -147,22 +189,26 @@ def styled(cfg, context, *, runner=_execute, catalog=None):
             link.symlink_to(adapter["path"])
             expected[str(link)] = adapter
             rendered += f" <lora:{link.stem}:{adapter['strength']}>"
-        cmd = [executable(), "--diffusion-model", model, "--vae", vae, "--llm", llm,
+        cmd = [executable(), *args,
                "--log-level", "debug", "--lora-model-dir", directory, "--lora-apply-mode", "forward",
                "-p", rendered, "--steps", str(steps), "--cfg-scale", str(guidance), "--seed", str(seed),
                "-W", str(w), "-H", str(h), "-o", str(path)]
-        for ref in refs:
+        for ref in ([] if sd else refs):
             cmd.extend(["-r", ref])
         try:
             result = runner(cmd, cwd=job)
             if result.returncode or not path.is_file() or not path.stat().st_size:
-                raise RuntimeError(f"Klein image job failed (exit {result.returncode}). Check model and adapter compatibility.")
+                raise RuntimeError(f"Image job failed (exit {result.returncode}). Check model and adapter compatibility.")
+            if sd:
+                from .capabilities import _png
+                if not _png(str(path), (w, h)):
+                    raise RuntimeError("Invalid SD output dimensions or PNG")
             verify_application((result.stdout + result.stderr).decode(errors="replace"), expected)
         except BaseException:
             path.unlink(missing_ok=True)
             raise
     applied = [{k: a[k] for k in ("id", "strength", "trigger")} for a in adapters]
-    recipe = dict(prompt=prompt, width=w, height=h, seed=seed, steps=steps, guidance=guidance,
+    recipe = dict(**options, prompt=prompt, width=w, height=h, seed=seed, steps=steps, guidance=guidance,
                   image_paths=refs, loras=[dict(id=a["id"], strength=a["strength"],
                                                use_trigger=bool(a["trigger"])) for a in adapters])
     return dict(type="image", path=str(path), mime_type="image/png", width=w, height=h,

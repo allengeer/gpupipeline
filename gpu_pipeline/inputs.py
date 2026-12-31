@@ -13,16 +13,20 @@ _IMAGE_LIMIT = 128 * 1024 * 1024
 def constraints(model) -> dict[str, Any]:
     task = getattr(model, "task", "chat")
     runtime = model.runtime
-    accepts_prompt = task in CHAT_TASKS or task in {"vision", "video", "image-generation",
+    accepts_prompt = task in CHAT_TASKS or task in {"vision", "video", "image-generation", "video-generation",
                               "controlled-generation", "tts", "music-generation",
                               "embedding", "rerank", "ltx-encoder"}
-    required = task in {"image-generation", "controlled-generation"}
+    required = task in {"image-generation", "video-generation", "controlled-generation"}
     minimum, maximum = 0, 0
-    if task == "image-generation" and runtime in {"stable-diffusion.cpp", "mflux"}:
+    if task == "video-generation":
+        maximum = 1
+    elif task == "image-generation" and runtime in {"stable-diffusion.cpp", "mflux"}:
         maximum = None
     elif task == "image-generation" and runtime == "sd-cli":
         from .loras import supported
-        if supported(model):
+        if getattr(model, "sd_architecture", None):
+            maximum = 1
+        elif supported(model):
             maximum = None
     elif task in {"vision", "video"}:
         minimum = 1
@@ -59,7 +63,7 @@ def resolve_inputs(model, context: Any, pending: dict | None = None) -> Any:
     if not isinstance(context, dict):
         if rules["requires_prompt"] and (not isinstance(context, str) or not context.strip()):
             raise ValueError("expected a non-empty prompt")
-        if task == "image-generation" and isinstance(context, str):
+        if task in ("video-generation", "image-generation") and isinstance(context, str):
             context = {"prompt": context}
         elif task in {"image-upscale", "depth-estimation", "3d-reconstruction"} and isinstance(context, str):
             context = {"image": context}
@@ -70,7 +74,7 @@ def resolve_inputs(model, context: Any, pending: dict | None = None) -> Any:
     if "loras" in context:
         from .loras import supported
         if not supported(model):
-            raise ValueError("LoRAs require a supported Klein checkpoint")
+            raise ValueError("LoRAs require a supported checkpoint")
     result = context.copy()
     pending = pending or {}
     prompt = result.get("prompt", result.get("text"))
@@ -137,7 +141,7 @@ def resolve_inputs(model, context: Any, pending: dict | None = None) -> Any:
         return result
     for key in fields:
         result.pop(key, None)
-    if task == "image-generation":
+    if task in ("image-generation", "video-generation"):
         result["image_paths"] = [str(Path(i.get("path", i.get("file")) if isinstance(i, dict) else i)
                                      .expanduser().resolve()) for i in refs]
     elif task in CHAT_TASKS | {"vision", "video"}:

@@ -299,3 +299,21 @@ inputs describes ordered image_paths, prompt, dimensions, steps, seed, guidance 
 The models operation adds optional result and verification objects. Read result.kind as text, structured, summary, file, files or unknown. A file result uses output.path. A material bundle uses output.maps and output.height_npy. RIFE, depth, SAM3, the LTX encoder and Stable Audio currently return summaries. Use input_constraints for accepted references. Input-only image tasks now advertise image-input even when an old config defaults to text.
 
 Verification covers the configured alias. A missing or unreadable checked component reports blocked with a reason. Otherwise unverified means no matching validated run in this daemon session. Verified includes checked_at in Unix seconds. The service checks file identities and timestamps for weights, companion files and the runtime executable. This does not audit imported Python packages or prove that every request or custom adapter blend will work. Explicit CLI edits on a server alias cannot verify the server. Pressure and current residency remain in status. Treat missing fields from older daemons as unknown and preserve working legacy actions.
+
+## Recovering accepted requests in 0.8.0
+
+Generate a unique request ID and save it before submission. The installed daemon commits the request before sending accepted. If the socket closes, reconnect to the same socket and ask for that ID. Do not automatically generate a replacement ID. A second submission using a retained ID returns a duplicate error.
+
+```python
+reply = await client.get(request_id, wait=True)
+```
+
+```swift
+let result = try await client.get(requestID: requestID, wait: true)
+```
+
+The installed launchd agent uses KeepAlive. On startup the service restores unfinished requests in acceptance order with their priorities and runs them through the scheduler. Scheduling can reorder work. A committed chain step is reused. An interrupted step may run again, including after writing its output but before recording success. Use distinct artifact paths and tolerate extra files. A recorded cancellation prevents replay. A missing model or required input can produce a terminal failure. Keep referenced files, model aliases and adapter files unchanged until completion. File contents are not backed up by the queue.
+
+The service keeps a user-only SQLite file beside the socket, normally ~/Library/Application Support/GPU Pipeline/pipeline.sock.sqlite3. It contains pending inputs and completed step outputs. Terminal writes clear the request payload and intermediate checkpoint field. Results including chain outputs, paths and errors remain available for seven days, with expired rows removed hourly or at startup. Result text can contain prompts. Output files have separate lifetimes. Protect the database and backups like the original inputs. Status counts in-memory jobs, while get and wait also consult stored results.
+
+For a backup or rollback, drain the service and stop it before copying the configuration and SQLite database with any journal files. Keep the queue in place across upgrades. Earlier versions ignore this database and cannot export their in-memory history. Do not run a second daemon on another socket against the same GPU during recovery.
