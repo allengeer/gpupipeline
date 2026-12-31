@@ -1,3 +1,4 @@
+import Sparkle
 import SwiftUI
 import WidgetKit
 
@@ -6,13 +7,27 @@ final class UpdateController: NSObject, NSApplicationDelegate, ObservableObject 
     private let defaults = UserDefaults.standard
     @Published private(set) var progress: String?
     private var aboutWindow: NSWindow?
-    private var manualRequested = false
+    private var updater: SPUStandardUpdaterController?
     private var timer: Timer?
     let installed = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         defaults.register(defaults: ["automaticUpdates": true])
         WidgetCenter.shared.reloadAllTimelines()
+        let activation = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/PipelineActivation.app")
+        if FileManager.default.fileExists(atPath: activation.path) {
+            let config = NSWorkspace.OpenConfiguration()
+            config.activates = false
+            NSWorkspace.shared.openApplication(at: activation, configuration: config) { _, error in
+                if let error {
+                    Task { @MainActor in self.message("Service update unavailable", error.localizedDescription) }
+                }
+            }
+        }
+        if let key = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String,
+           Data(base64Encoded: key)?.count == 32 {
+            updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+        }
         check()
         timer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.check() }
@@ -47,59 +62,17 @@ final class UpdateController: NSObject, NSApplicationDelegate, ObservableObject 
     }
 
     func check(manual: Bool = false) {
-        if manual { manualRequested = true }
-        guard progress == nil else { return }
-        if !manual {
-            guard defaults.bool(forKey: "automaticUpdates") else { return }
+        guard let updater else {
+            if manual { message("Updates disabled", "This build has no release verification key.") }
+            return
+        }
+        if manual {
+            updater.checkForUpdates(nil)
+        } else if defaults.bool(forKey: "automaticUpdates") {
             if let last = defaults.object(forKey: "lastUpdateCheck") as? Date,
                Date().timeIntervalSince(last) < 21600 { return }
-        }
-        progress = "Checking for Updates…"
-        Task {
-            defer { progress = nil; manualRequested = false }
-            do {
-                let update = try await PipelineRelease.fetch(installed: installed, skipping: nil)
-                defaults.set(Date(), forKey: "lastUpdateCheck")
-                if let update {
-                    if manualRequested || (defaults.bool(forKey: "automaticUpdates") &&
-                        update.tag_name != defaults.string(forKey: "skippedRelease")) {
-                        await prompt(update)
-                    }
-                } else if manualRequested {
-                    message("GPU Pipeline is up to date", "Installed version \(installed).")
-                }
-            } catch {
-                if manualRequested { message("Couldn’t check for updates", "Please try again later. \(error.localizedDescription)") }
-            }
-        }
-    }
-
-    private func prompt(_ release: PipelineRelease) async {
-        let alert = NSAlert()
-        alert.messageText = "GPU Pipeline \(release.tag_name) is available"
-        let warning = release.prerelease ? " This is a prerelease." : ""
-        alert.informativeText = "You have version \(installed).\(warning) GPU Pipeline will verify the download and open macOS Installer for approval. Installing restarts the app and service and interrupts running jobs."
-        alert.addButton(withTitle: "Install and Restart…")
-        alert.addButton(withTitle: "Remind Me Later").keyEquivalent = "\u{1b}"
-        alert.addButton(withTitle: "Skip This Version")
-        NSApp.activate(ignoringOtherApps: true)
-        switch alert.runModal() {
-        case .alertFirstButtonReturn:
-            progress = "Downloading and Verifying…"
-            showAbout()
-            do {
-                let file = try await release.verifiedInstaller()
-                progress = "Opening Installer…"
-                guard NSWorkspace.shared.open(file) else { throw PipelineRelease.UpdateError.installer }
-                defaults.removeObject(forKey: "skippedRelease")
-                aboutWindow?.orderOut(nil)
-            } catch {
-                message("Couldn’t start the update", error.localizedDescription)
-            }
-        case .alertThirdButtonReturn:
-            defaults.set(release.tag_name, forKey: "skippedRelease")
-        default:
-            defaults.removeObject(forKey: "skippedRelease")
+            defaults.set(Date(), forKey: "lastUpdateCheck")
+            updater.updater.checkForUpdatesInBackground()
         }
     }
 

@@ -1,0 +1,9 @@
+# Local build findings
+
+The user approved local implementation and testing. No production cutover or release has taken place.
+
+- Built the 0.9.0 wheel, Swift release client and Monitor, and Xcode Release desktop and widget (build 12). The ad hoc archive passed strict deep signature verification after extraction. Re-signing nested Sparkle components fixed a broken seal in the unsigned Xcode output.
+- All 127 tests passed with the Swift integration enabled. Busy reservation, admission retry, expiration, rollback and pending recovery used disposable services or mocks. A temporary signing key verified the update enclosure and rejected a modified ZIP. This does not test LaunchServices or actual Sparkle installation.
+- Ten local discovery passes over seven checkpoint files had median 14.8 ms. Two isolated daemon launches used the staged wheel, existing worker interpreter imports and temporary configuration. Both returned the same five candidates, with a mask required only for the nine-channel checkpoint. SDXL refiners remained excluded. No downloads or registrations were applied to the live service.
+- Open validation includes image quality, render timing, LoRA application, refiner execution, full benchmarks, signed upgrade from 0.8.1 and subsequent feed upgrade, sandbox permissions, real rollback and reboot, widget reconnection and Apple notarization. A live FLUX request precluded GPU testing during the check. The old daemon cannot atomically reserve an idle interval. Quiesce clients for migration.
+- The rollback restores the service LaunchAgent only. There is no automatic desktop downgrade. Runtime dependencies, native engines and the existing widget bridge stay installed. The development ZIP disables activation and feed updates. Release automation requires separate key provisioning and review.

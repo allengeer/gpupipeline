@@ -11,7 +11,7 @@ PROFILES = {"sd15": ("sd15", "juggernaut-15"),
 FAMILIES = tuple(v for profiles in PROFILES.values() for v in profiles)
 
 
-def identify(path, *, tensor_names=False):
+def identify(path, *, tensor_names=False, details=False):
     path = Path(path)
     if path.is_symlink() or not path.is_file():
         raise ValueError("missing checkpoint")
@@ -55,7 +55,23 @@ def identify(path, *, tensor_names=False):
         "first_stage_model.", "conditioner.embedders.0.", "conditioner.embedders.1."]
     if not all(any(k.startswith(prefix) for k in data) for prefix in prefixes):
         raise ValueError("missing VAE or text encoder in checkpoint")
-    return arch
+    conv = data.get("model.diffusion_model.input_blocks.0.0.weight")
+    role = "base"
+    if conv is not None:
+        shape = conv.get("shape")
+        if not isinstance(shape, list) or len(shape) != 4 or shape[1] not in (4, 9):
+            raise ValueError("unsupported checkpoint input channels")
+        if shape[1] == 9:
+            role = "inpainting"
+    return (arch, role) if details else arch
+
+
+def defaults(cfg):
+    if not getattr(cfg, "sd_architecture", None):
+        return None
+    if getattr(cfg, "sd_profile", None) == "lightning":
+        return dict(steps=6, guidance=2, sampler="dpm++2m")
+    return dict(steps=24, guidance=7, sampler="euler")
 
 
 def adapter_family(hint):

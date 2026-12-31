@@ -135,17 +135,19 @@ def styled(cfg, context, *, runner=_execute, catalog=None):
     refs = context.get("image_paths", [])
     w, h = (int(context.get(k, 512)) for k in ("width", "height"))
     seed = number(context.get("seed", 42), 0, 2147483647, "seed")
-    steps = number(context.get("steps", 24 if sd else 4), 1, 100, "steps")
-    guidance = number(context.get("guidance", 7 if sd else 1), 0, 30, "guidance")
+    from .sd_checkpoints import defaults
+    preset = defaults(cfg) or dict(steps=4, guidance=1)
+    steps = number(context.get("steps", preset["steps"]), 1, 100, "steps")
+    guidance = number(context.get("guidance", preset["guidance"]), 0, 30, "guidance")
     if type(seed) is not int or type(steps) is not int:
         raise ValueError("seed and steps must be integers")
     weights = [cfg.path, cfg.sdcpp_vae_path, cfg.sdcpp_llm_path]
     options = {}
     if sd:
         from .sd_checkpoints import identify
-        if identify(Path(cfg.path).expanduser()) != sd:
+        if identify(Path(cfg.path).expanduser(), details=True) != (sd, getattr(cfg, "sd_role", None) or "base"):
             raise ValueError("Checkpoint architecture mismatch")
-        sampler = context.get("sampler", "euler")
+        sampler = context.get("sampler", preset["sampler"])
         if sampler not in ("euler", "euler_a", "heun", "dpm2", "dpm++2m"):
             raise ValueError("Unsupported sampler")
         negative = context.get("negative_prompt", "")

@@ -56,12 +56,19 @@ class RuntimeModel:
     verified_sd_pairs: dict[str, str] | None = None
     sd_architecture: str | None = None
     sd_family: str | None = None
+    sd_role: str | None = None
+    sd_profile: str | None = None
     revision: str | None = None
 
     def __post_init__(self):
         from .inputs import constraints
         from .sd_checkpoints import PROFILES
-        if self.sd_architecture or self.sd_family:
+        if self.sd_role not in (None, "base", "inpainting"):
+            raise ValueError("Invalid checkpoint role")
+        if self.sd_profile is not None and (self.sd_profile != "lightning"
+                or self.sd_architecture != "sdxl" or self.sd_role == "inpainting"):
+            raise ValueError("Lightning requires an SDXL base checkpoint")
+        if self.sd_architecture or self.sd_family or self.sd_role:
             if (self.runtime != "sd-cli" or self.task != "image-generation"
                     or self.sd_architecture not in PROFILES
                     or (self.sd_family and self.sd_family not in PROFILES[self.sd_architecture])):

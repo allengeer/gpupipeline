@@ -171,10 +171,13 @@ def _scan(roots: list[Path], models: list[dict]) -> tuple[list[dict], dict]:
                            modalities=["text","image-input","video-output"])
             elif runtime == "sd-cli":
                 from .sd_checkpoints import identify, PROFILES
-                arch = identify(path)
+                info = identify(path, details=True)
+                if not isinstance(info, tuple):
+                    raise ValueError(f"{info} is not a standalone SD checkpoint")
+                arch, role = info
                 if arch not in PROFILES:
                     raise ValueError(f"{arch} is not a standalone SD checkpoint")
-                row.update(task="image-generation", sd_architecture=arch, sd_family=None,
+                row.update(task="image-generation", sd_architecture=arch, sd_family=None, sd_role=role,
                            modalities=["text", "image-input", "image-output"], max_reference_images=1,
                            memory_bytes=max(8 if arch == "sd15" else 16, (total * 2) >> 30) << 30)
             elif runtime == "llama.cpp":
@@ -193,6 +196,12 @@ def _scan(roots: list[Path], models: list[dict]) -> tuple[list[dict], dict]:
 
     for root in roots:
         root = root.expanduser().absolute()
+        if (not root.is_symlink() and root.is_file() and root.suffix.lower() == ".safetensors"
+                and not any(part in (".hotmodel-partials", ".cache") or part.endswith(".incomplete")
+                            for part in root.resolve().parts)):
+            path = root.resolve()
+            inspect(path, [path], "sd-cli")
+            continue
         if root.is_symlink() or not root.is_dir():
             problem(root, "choose a readable folder, not a symlink")
             continue
@@ -279,7 +288,7 @@ def _private_file(config: Path, data: bytes, label: str) -> Path:
     return path
 
 
-def discover_cli(config: Path, roots: list[Path], apply: bool, sd_family=None) -> None:
+def discover_cli(config: Path, roots: list[Path], apply: bool, sd_family=None, sd_profile=None) -> None:
     if not roots:
         raise ValueError("select at least one folder")
     config = config.expanduser()
@@ -299,12 +308,13 @@ def discover_cli(config: Path, roots: list[Path], apply: bool, sd_family=None) -
                  for row in preview[0] if row["status"] == "add"]
     if not apply or not additions:
         return
-    if sd_family:
+    if sd_family or sd_profile:
         targets = [entry for entry in additions if entry.get("sd_architecture")]
         if len(targets) != 1:
             raise ValueError("Confirm one SD checkpoint at a time")
         targets[0]["sd_family"] = sd_family
-        print(f"Confirming {sd_family} for {targets[0]['name']}")
+        targets[0]["sd_profile"] = sd_profile
+        print(f"Confirming {sd_family} profile={sd_profile} for {targets[0]['name']}")
     for entry in additions:
         RuntimeModel(**entry)
     if input(f"Add {len(additions)} model(s) to {config}? Type yes to confirm: ").strip() != "yes":

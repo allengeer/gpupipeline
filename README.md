@@ -205,7 +205,7 @@ See the [0.8.1 socket snapshot](docs/models/catalog.md) for a compact listing an
 
 ## Scope and next steps
 
-Click the widget to open or bring forward GPU Pipeline Monitor. Select **About GPU Pipeline** from the menu bar for version details and **Check for Updates…**. Version 0.3.3 verifies the selected download and opens macOS Installer for approval. Installation restarts the service and app. Job history lasts until service restart. Token streaming is unsupported. Client adoption guidance for LLM Studio and World Studio is in [`docs/app-adoption.md`](docs/app-adoption.md).
+Click the widget to open or bring forward GPU Pipeline Monitor. Select **About GPU Pipeline** from the menu bar for version details and **Check for Updates…**. The [0.9.0 update guide](docs/installer-free-updates.md) covers the one-time transition from 0.8.1 and subsequent signed desktop updates. The durable queue retains completed results for seven days. Token streaming is unsupported. Client adoption guidance for LLM Studio and World Studio is in [`docs/app-adoption.md`](docs/app-adoption.md).
 
 ### Next release · source builds
 
