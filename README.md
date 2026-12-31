@@ -10,6 +10,8 @@ GPU Pipeline gives your apps a shared queue for local AI inference on Apple Sili
 
 In our [M4 Max retrieval benchmark](#retrieval-benchmark-on-apple-m4-max), GPU Pipeline completed the same 120 requests in **25.61 seconds instead of 50.35** by cutting model loads from 84 to 40 compared with first-in, first-out scheduling.
 
+**[See the benchmarks](https://github.com/cogforce/gpupipeline/wiki/Benchmarks)** · [Help us benchmark on different devices!](https://github.com/cogforce/gpupipeline/wiki/Benchmarks#help-us-benchmark-on-different-devices)
+
 ## Install with Homebrew
 
 Use the [shared Homebrew tap](https://github.com/cogforce/brews) on Apple Silicon with macOS 14 or later.
