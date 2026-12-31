@@ -201,7 +201,7 @@ The sandboxed widget cannot connect directly to the service's Unix socket. The i
 
 See [`docs/app-adoption.md`](docs/app-adoption.md) for concrete integration guidance for LLM Studio and World Studio, including the request/result contract and existing app-specific constraints.
 
-See the [model catalog](docs/models/README.md) for per-alias input, platform/framework, output, and prompting-format references.
+See the [0.8.1 socket snapshot](docs/models/catalog.md) for a compact listing and live query example. See the [model catalog](docs/models/README.md) for per-alias input, platform/framework, output, and prompting-format references.
 
 ## Scope and next steps
 

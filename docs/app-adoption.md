@@ -292,7 +292,7 @@ MLX chat requires exactly one matching resolved startup path in the server model
 
 Read optional fields on each adapter from the existing loras response. Show suggested_category only when the saved category is empty or Uncategorized. Suggestions come from filename hints and a digest lookup. Saving remains explicit. compatible_models lists configured aliases with matching checkpoint family, excluding missing adapters. Check the selected alias's input_constraints for its image limits. A family match does not establish successful inference.
 
-inputs describes ordered image_paths, prompt, dimensions, steps, seed, guidance and layer strength. Send an ordered loras array as above. result describes the PNG path and metadata. preview is null unless a verified bundled example matches the exact adapter digest and family. The included PixelArt Redmond example used two project assets at strength 0.7 and seed 42. Display preview.path locally and fall back to “No verified sample” when unavailable. No user edits are collected. Older services omit these fields.
+inputs describes ordered image_paths, prompt, dimensions, steps, seed, guidance and layer strength. Send an ordered loras array as above. result describes the PNG path and metadata. preview is null unless a verified bundled example matches the exact adapter digest and family. The included PixelArt Redmond example used two project assets at strength 0.7 and seed 42. Display `preview.path` locally when available. Otherwise use the publisher sample from `lora_samples` keyed by adapter ID, then a placeholder. See the [socket snapshot](models/catalog.md) for example coverage. No user edits are collected. Older services omit these fields.
 
 ### Route discovery in 0.6.0
 
