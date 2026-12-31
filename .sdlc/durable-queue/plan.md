@@ -1,0 +1,6 @@
+# Durable queue and recovery before local deployment
+Status: accepted by user before implementation
+
+Use gpu_pipeline/service.py, new queue_store.py, runtime process ownership where needed, tests and docs. Persist accepted operations in a private local SQLite database before acknowledgement. Record IDs, ordering, priority and input context. Checkpoint completed chain steps. Persist cancellation and terminal responses before notification. Restore pending work through the shared scheduler, resume interrupted steps with at-least-once semantics and return terminal results by original ID. Never blindly kill an unrelated process. Use the existing launchd KeepAlive restart. Preserve existing socket compatibility. Clear raw input messages after completion, keep terminal records for seven days by default, and document local data and file lifetimes. Test actual process death, recovery, duplicate submissions, cancellation and stale inputs.
+
+The old daemon cannot enumerate completed IDs or export pending input payloads. Do not restart it before code/tests or while work is active. Require a separate human decision about losing legacy lookup history before first cutover. Test on isolated sockets. Back up configuration before upgrading and preserve the database during rollback.
