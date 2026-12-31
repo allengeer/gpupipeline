@@ -87,7 +87,7 @@ cat > "$helper/Contents/Info.plist" <<PLIST
 <key>CFBundleName</key><string>GPU Pipeline Monitor</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
-<key>CFBundleVersion</key><string>7</string>
+<key>CFBundleVersion</key><string>11</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>
 PLIST
