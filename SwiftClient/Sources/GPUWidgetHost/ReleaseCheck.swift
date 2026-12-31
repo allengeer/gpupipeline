@@ -9,7 +9,7 @@ struct PipelineRelease: Decodable {
     let assets: [Asset]
 
     static let package = "GPU-Pipeline-macos-arm64.pkg"
-    static let feed = URL(string: "https://api.github.com/repos/allengeer/gpupipeline/releases?per_page=100")!
+    static let feed = URL(string: "https://api.github.com/repos/cogforce/gpupipeline/releases?per_page=100")!
 
     // Accept only canonical vMAJOR.MINOR.PATCH tags before constructing a download URL.
     static func components(_ tag: String) -> [Int]? {
@@ -43,7 +43,7 @@ struct PipelineRelease: Decodable {
     }
 
     var download: URL {
-        URL(string: "https://github.com/allengeer/gpupipeline/releases/download/\(tag_name)/\(Self.package)")!
+        URL(string: "https://github.com/cogforce/gpupipeline/releases/download/\(tag_name)/\(Self.package)")!
     }
 }
 
