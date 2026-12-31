@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from .backend import ModelSpec
+from .worker_guard import guarded
 from .capabilities import Evidence, snapshot
 from .types import InferenceOutput
 
@@ -130,7 +131,7 @@ def _run_cli(stop: threading.Event, cmd: list[str], *, cwd: Path) -> subprocess.
     """The same thread owns spawn, pipe draining and reaping, even during cancellation."""
     if stop.is_set():
         raise InterruptedError("Image job cancelled before startup")
-    process = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+    process = subprocess.Popen(guarded(cmd), cwd=cwd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE, start_new_session=True)
     deadline = time.monotonic() + 1800
     try:
@@ -511,7 +512,7 @@ class LocalRuntimeBackend:
             log_file = log_path.open("wb")
             process = None
             try:
-                process = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log_file,
+                process = subprocess.Popen(guarded(cmd), stdin=subprocess.DEVNULL, stdout=log_file,
                                            stderr=subprocess.STDOUT, env=env, close_fds=True,
                                            start_new_session=True)
                 active = _Process(cfg, process, base, "default_model", token, log_file)
