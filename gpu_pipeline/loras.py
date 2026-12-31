@@ -9,6 +9,7 @@ import re
 import threading
 from pathlib import Path
 
+from . import samples
 from .discovery import _private_file, adapter_files, inspect_adapter
 
 from .sd_checkpoints import FAMILIES as SD_FAMILIES, PROFILES, adapter_family
@@ -56,9 +57,9 @@ _SAMPLE = "f7e4fdead5391dea3df8bb03a75b8607c13902bf0b3655bd738a63cf7d7803cb"
 _PNG_HASH = "987cc9a4287bb1c2bdd213d287fce0fb7c38095e1ed6f5ed751a64bc2fed7c46"
 
 
-def card(row, models):
+def card(row, models, sample=None):
     key = row["id"]
-    missing = not matches_file(Path(row["path"]), key)
+    missing = sample is None and not matches_file(Path(row["path"]), key)
     aliases = [m["name"] for m in models if not missing and row["family"]
                and m["family"] == row["family"]]
     preview = None
@@ -92,7 +93,7 @@ def card(row, models):
         inputs["image_paths"]["max"] = 1
         inputs["steps"]["default"] = 24
         inputs["guidance"]["default"] = 7
-    return dict(row, missing=missing, suggested_category=suggestion, preview=preview,
+    return dict(row, sample=sample, missing=missing, suggested_category=suggestion, preview=preview,
                 compatible_models=aliases, inputs=inputs,
                 result=dict(kind="file", mime_type="image/png", field="path",
                             fields=["width", "height", "model", "checkpoint",
@@ -133,6 +134,29 @@ class Catalog:
         with self.lock:
             self._read()
             return dict(self.rows)
+
+    def model_samples(self):
+        # Read the last committed registry without competing with an active
+        # discovery scan or hashing every adapter in the model picker.
+        folder = self.path.parent / "lora-samples"
+        index = samples.read_index(folder)
+        if not index:
+            return {}
+        try:
+            rows = json.loads(self.path.read_bytes())
+        except (ValueError, OSError, RecursionError):
+            return {}
+        if not isinstance(rows, dict):
+            return {}
+        families = {}
+        for key, row in rows.items():
+            if not isinstance(row, dict) or row.get("id") != key or row.get("family") not in FAMILIES:
+                continue
+            sample = samples.lookup(folder, index, row)
+            if sample:
+                families.setdefault(row["family"], {})[key] = sample
+        return {name: families[supported(cfg)] for name, cfg in self.models.items()
+                if supported(cfg) in families}
 
     def query(self, roots=(), changes=None, revision=None):
         with self.lock:
@@ -203,8 +227,10 @@ class Catalog:
             models = [dict(name=m.name, family=supported(m), default_id=self.defaults.get(m.name),
                            default_strength=m.lora_scale)
                       for m in self.models.values()]
+            folder = self.path.parent / "lora-samples"
+            index = samples.read_index(folder)
             return dict(revision=token, warnings=warnings, models=models,
-                        adapters=[card(r, models) for r in rows.values()])
+                        adapters=[card(r, models, samples.lookup(folder, index, r)) for r in rows.values()])
 
     def resolve(self, cfg, context, *, verify_files=True):
         items = context.get("loras")

@@ -57,8 +57,10 @@ class PipelineService:
 
     def _models(self):
         evidence = getattr(self.pipeline.backend, "evidence", None)
+        catalog = getattr(self.pipeline.backend, "loras", None)
+        samples = catalog.model_samples() if hasattr(catalog, "model_samples") else {}
         return [
-            dict(name=name, input_constraints=constraints(cfg), runtime=cfg.runtime, path=cfg.path,
+            dict(name=name, lora_samples=samples.get(name, {}), input_constraints=constraints(cfg), runtime=cfg.runtime, path=cfg.path,
                  task=getattr(cfg, "task", "chat"), modalities=modalities(cfg),
                  memory_bytes=cfg.memory_bytes, context_size=cfg.context_size,
                  architecture=getattr(cfg, "sd_architecture", None), family=getattr(cfg, "sd_family", None),
