@@ -43,6 +43,48 @@ def supported(cfg):
             and family(Path(cfg.path).name))
 
 
+# Reviewed filename suggestions are hints, never saved without confirmation.
+_CATEGORIES = json.loads(Path(__file__).with_name("categories.json").read_text())
+_SAMPLE = "f7e4fdead5391dea3df8bb03a75b8607c13902bf0b3655bd738a63cf7d7803cb"
+_PNG_HASH = "987cc9a4287bb1c2bdd213d287fce0fb7c38095e1ed6f5ed751a64bc2fed7c46"
+
+
+def card(row, models):
+    key = row["id"]
+    missing = not matches_file(Path(row["path"]), key)
+    aliases = [m["name"] for m in models if not missing and row["family"]
+               and m["family"] == row["family"]]
+    preview = None
+    if not missing and key == _SAMPLE and row["family"] == "klein-9b":
+        path = Path(__file__).with_name("previews") / (key + ".png")
+        if matches_file(path, _PNG_HASH):
+            preview = dict(path=str(path), mime_type="image/png", width=512, height=512,
+                           strength=0.7, reference_count=2, seed=42)
+    suggestion = None
+    if row["category"].strip().casefold() in ("", "uncategorized"):
+        suggestion = _CATEGORIES.get(key)
+        if not suggestion:
+            name = row["name"].casefold()
+            suggestion = next((label for token, label in (
+                ("pixelart", "Pixel art"), ("pixel-art", "Pixel art"),
+                ("pencil", "Pencil & sketch"), ("watercolor", "Illustration & painting"),
+                ("slider", "Utility sliders")) if token in name), None)
+    size = dict(min=256, max=1024, multiple=16, default=512)
+    inputs = dict(prompt=dict(type="string", required=True),
+                  image_paths=dict(type="array", ordered=True, items="local_path"),
+                  width=size, height=size, steps=dict(min=1, max=100, default=4),
+                  seed=dict(min=0, max=2147483647, default=42),
+                  guidance=dict(min=0, max=30, default=1),
+                  loras=dict(ordered=True, id=key, enabled=True, use_trigger=False,
+                             strength=dict(min=-2 if row["negative"] else 0,
+                                           max=2, default=row["strength"])))
+    return dict(row, missing=missing, suggested_category=suggestion, preview=preview,
+                compatible_models=aliases, inputs=inputs,
+                result=dict(kind="file", mime_type="image/png", field="path",
+                            fields=["width", "height", "model", "checkpoint",
+                                    "reference_count", "applied", "recipe"]))
+
+
 class Catalog:
     def __init__(self, models, path):
         self.path = path
@@ -143,7 +185,7 @@ class Catalog:
                            default_strength=m.lora_scale)
                       for m in self.models.values()]
             return dict(revision=token, warnings=warnings, models=models,
-                        adapters=[dict(r, missing=not matches_file(Path(r["path"]), r["id"])) for r in rows.values()])
+                        adapters=[card(r, models) for r in rows.values()])
 
     def resolve(self, cfg, context, *, verify_files=True):
         rows = self.snapshot()

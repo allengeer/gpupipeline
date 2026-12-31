@@ -121,3 +121,26 @@ class AdapterTests(unittest.TestCase):
         self.assertEqual([m["default_id"] for m in aliases], [self.ids[0]] * 2)
         self.assertEqual([m["default_strength"] for m in aliases], [0.2, 1.3])
         self.assertEqual([catalog.resolve(m, {})[0]["strength"] for m in models], [0.2, 1.3])
+
+class CardTests(unittest.TestCase):
+    def test_cards(self):
+        from gpu_pipeline.loras import card, _SAMPLE
+        rows = [dict(name="9b", family="klein-9b"), dict(name="base", family="klein-base-9b")]
+        row = dict(id=_SAMPLE, name="pixelart", family="klein-9b", category="Uncategorized",
+                   strength=0.7, negative=False, path="/missing")
+        self.assertIsNone(card(row, rows)["preview"])
+        self.assertEqual(card(row, rows)["compatible_models"], [])
+        with patch("gpu_pipeline.loras.matches_file", side_effect=[True, True]):
+            data = card(row, rows)
+        self.assertEqual(data["compatible_models"], ["9b"])
+        self.assertEqual(data["suggested_category"], "Pixel art")
+        self.assertEqual(data["inputs"]["loras"]["strength"]["min"], 0)
+        self.assertEqual(data["result"]["mime_type"], "image/png")
+        from gpu_pipeline.loras import digest, _PNG_HASH
+        self.assertEqual(digest(Path(data["preview"]["path"])), _PNG_HASH)
+        with patch("gpu_pipeline.loras.matches_file", return_value=True):
+            other = card(dict(row, category="My label", family="", negative=True), rows)
+        self.assertIsNone(other["suggested_category"])
+        self.assertEqual(other["compatible_models"], [])
+        self.assertIsNone(other["preview"])
+        self.assertEqual(other["inputs"]["loras"]["strength"]["min"], -2)

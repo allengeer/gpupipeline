@@ -4,6 +4,13 @@ import Foundation
 @main
 struct InferenceControlTests {
     static func main() async throws {
+        let legacyRow = #"{"id":"a","path":"p","hint":"","missing":false,"name":"Ink","family":"klein-9b","category":"Uncategorized","trigger":"","negative":false,"strength":1}"#
+        let old = try JSONDecoder().decode(AdapterCatalog.Adapter.self, from: Data(legacyRow.utf8))
+        precondition(old.preview == nil && old.displayCategory == "Uncategorized")
+        let extra = #","suggested_category":"Ink","compatible_models":["a"],"result":{"kind":"file"}}"#
+        let card = try JSONDecoder().decode(AdapterCatalog.Adapter.self, from: Data((String(legacyRow.dropLast()) + extra).utf8))
+        precondition(card.displayCategory == "Ink (suggested)" && card.compatible_models == ["a"])
+        precondition(card.changes["suggested_category"] == nil)
         let gib = 1 << 30
         func reading(_ used: Int, _ budget: Int) -> ModelMemoryReading {
             ModelMemoryReading(status: ["estimated_model_bytes": used, "memory_budget_bytes": budget])

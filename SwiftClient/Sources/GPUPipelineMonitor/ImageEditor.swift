@@ -191,9 +191,9 @@ struct ImageEditor: View {
             if dirty { Text("Review changes before saving the catalog.").font(.caption) }
             TextField("Search names or categories", text: $search)
             let rows = (catalog?.adapters ?? []).filter {
-                search.isEmpty || ($0.name + " " + $0.category).localizedCaseInsensitiveContains(search)
+                search.isEmpty || ($0.name + " " + $0.displayCategory).localizedCaseInsensitiveContains(search)
             }
-            let groups = Dictionary(grouping: rows, by: \.category)
+            let groups = Dictionary(grouping: rows, by: \.displayCategory)
             List {
                 ForEach(groups.keys.sorted(), id: \.self) { category in
                     Section(category) {
@@ -210,6 +210,21 @@ struct ImageEditor: View {
         let reason = row.missing ? "File missing" : row.family.isEmpty ? "Confirm checkpoint family" :
             row.family != checkpoint?.family ? "Requires \(row.family)" : ""
         DisclosureGroup {
+            if let sample = row.preview, !row.missing, row.family == "klein-9b",
+               let image = NSImage(contentsOfFile: sample.path) {
+                Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 160)
+                    .accessibilityLabel("Sample for " + row.name)
+                Text("Strength \(sample.strength, specifier: "%.2f") · \(sample.reference_count) references")
+            } else {
+                Label("No verified sample", systemImage: "photo")
+            }
+            if row.inputs != nil {
+                Text("Prompt + ordered images → PNG")
+                Text("Strength \(row.negative ? "−2" : "0") to 2 · 1–100 steps · 256–1024 px")
+                let aliases = (catalog?.models ?? []).filter { !row.missing && !row.family.isEmpty && $0.family == row.family }
+                Text(aliases.isEmpty ? "No matching checkpoint" : aliases.map(\.name).joined(separator: ", "))
+                    .font(.caption).textSelection(.enabled)
+            }
             Text(row.path).font(.caption).textSelection(.enabled)
             if !row.hint.isEmpty { Text(row.hint).font(.caption) }
             AdapterSettings(row: row) { updated in
@@ -295,6 +310,9 @@ private struct AdapterSettings: View {
     var body: some View {
         TextField("Name", text: $row.name)
         TextField("Category", text: $row.category)
+        if let suggestion = row.suggested_category, row.displayCategory != row.category {
+            Button("Use " + suggestion) { row.category = suggestion }
+        }
         TextField("Trigger words", text: $row.trigger)
         Picker("Family", selection: $row.family) {
             Text("Unconfirmed").tag("")

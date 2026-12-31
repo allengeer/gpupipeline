@@ -287,3 +287,9 @@ Strength defaults to the catalog value. Use 0 to bypass or set `enabled` to fals
 The service checks parsed multipliers and full tensor counts. An incompatible CLI or partial application fails the edit. Each CLI invocation ends before the next job starts. For an opt-in integration check, run a fixed seed with one known-compatible 9B adapter at two strengths, then bypass it. Compare the application records, outputs and source hashes. Repeat with two references, two adapters and reversed stages. Follow with a plain edit and check for residual styles.
 
 MLX chat requires exactly one matching resolved startup path in the server model list. If it is absent or repeated, check the configured directory and MLX server version. GPU Pipeline rejects the request before sending its prompt.
+
+### LoRA cards in 0.5.2
+
+Read optional fields on each adapter from the existing loras response. Show suggested_category only when the saved category is empty or Uncategorized. Suggestions come from filename hints and a digest lookup. Saving remains explicit. compatible_models lists configured aliases with matching checkpoint family, excluding missing adapters. Check the selected alias's input_constraints for its image limits. A family match does not establish successful inference.
+
+inputs describes ordered image_paths, prompt, dimensions, steps, seed, guidance and layer strength. Send an ordered loras array as above. result describes the PNG path and metadata. preview is null unless a verified bundled example matches the exact adapter digest and family. The included PixelArt Redmond example used two project assets at strength 0.7 and seed 42. Display preview.path locally and fall back to “No verified sample” when unavailable. No user edits are collected. Older services omit these fields.
