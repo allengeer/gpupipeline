@@ -152,6 +152,10 @@ proc.wait()
                 os.killpg(group, 0)
             except ProcessLookupError:
                 return True
+            except PermissionError:
+                # macOS may deny a group probe during final reaping. Retry
+                # within until's deadline and require ESRCH to confirm exit.
+                return False
             return False
 
         self.until(gone)
