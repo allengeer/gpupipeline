@@ -1,6 +1,6 @@
 # GPU Pipeline
 
-**One Mac. Many AI apps. Fewer model reloads.**
+**120 inference requests in 49.1% less time on M4 Max**
 
 <a href="https://github.com/cogforce/gpupipeline/wiki/Mixed-Queue-Experiment">
   <img width="100%" src="docs/benchmarks/robot-race.png" alt="A sweating old robot struggles with eight alternating blocks. The GPU Pipeline robot races ahead carrying four blue blocks on one tray and four orange blocks on the other.">
