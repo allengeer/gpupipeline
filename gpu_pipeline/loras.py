@@ -234,6 +234,9 @@ class Catalog:
             if not enabled or not scale:
                 continue
             opt_in = context.get("allow_cross_lineage") is True and getattr(cfg, "sd_architecture", None) == "sdxl"
+            if opt_in and row["family"] != supported(cfg):
+                evidence = (cfg.verified_sd_pairs or {}).get(key)
+                opt_in = bool(evidence) and (not verify_files or digest(Path(cfg.path).expanduser()) == evidence)
             if not supported(cfg) or (row["family"] != supported(cfg) and
                                       not (opt_in and row["family"] in PROFILES["sdxl"])):
                 raise ValueError(f"Confirm compatibility of {row['name']} with {cfg.name}")

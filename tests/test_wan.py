@@ -57,3 +57,10 @@ class WanTests(unittest.TestCase):
 
     def cancel(self):
         raise InterruptedError()
+
+    def test_components_stay_under_root(self):
+        from gpu_pipeline.discovery import _scan
+        folder = self.root / "diffusion_models"
+        folder.mkdir()
+        (folder/"Wan2.2-TI2V-5B-Q4_K_M.gguf").write_bytes(b"GGUF")
+        self.assertIn("bundle root", _scan([folder], [])[0][0]["reason"])

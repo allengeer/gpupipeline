@@ -78,3 +78,25 @@ class SDTests(unittest.TestCase):
             result = image_jobs.run(self.cfg,dict(prompt="x", image_paths=[str(image)],mask_path=str(image)),
                                     runner=runner,catalog=catalog)
             self.assertEqual(result["reference_count"],1)
+
+    def test_unknown_and_cross_lineage(self):
+        row = _scan([self.root], [])[0][0]
+        self.assertEqual(row["sd_architecture"], "sdxl")
+        self.assertIsNone(row["sd_family"])
+        catalog = Catalog([self.cfg], self.root/"loras.json")
+        catalog.rows = {"a":dict(family="illustrious", strength=1, negative=False,name="different")}
+        with self.assertRaisesRegex(ValueError, "compatibility"):
+            catalog.resolve(self.cfg, dict(loras=[dict(id="a")],allow_cross_lineage=True))
+
+    def test_empty_or_wrong_shard(self):
+        self.path.write_bytes((2).to_bytes(8,"little")+b"{}")
+        with self.assertRaises(ValueError):
+            identify(self.path)
+        (self.root/"model_index.json").write_text('{"_class_name":"StableDiffusionPipeline"}')
+        folder = self.root / "unet"
+        folder.mkdir()
+        (folder/"config.json").write_text('{"cross_attention_dim":768}')
+        (folder/"model.safetensors.index.json").write_text('{"weight_map":{"absent":"part.safetensors"}}')
+        checkpoint(folder/"part.safetensors",768)
+        with self.assertRaisesRegex(ValueError, "index mismatch"):
+            bundle(self.root)

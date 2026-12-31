@@ -11,7 +11,7 @@ PROFILES = {"sd15": ("sd15", "juggernaut-15"),
 FAMILIES = tuple(v for profiles in PROFILES.values() for v in profiles)
 
 
-def identify(path):
+def identify(path, *, tensor_names=False):
     path = Path(path)
     if path.is_symlink() or not path.is_file():
         raise ValueError("missing checkpoint")
@@ -35,6 +35,11 @@ def identify(path):
             shape = item.get("shape")
             if isinstance(shape, list) and len(shape) == 2 and type(shape[1]) is int:
                 widths.add(shape[1])
+    names = set(data) - {"__metadata__"}
+    if not names or limit <= 0:
+        raise ValueError("empty safetensors payload")
+    if tensor_names:
+        return names
     if not widths:
         if any("lora_" in k.lower() for k in data):
             return "adapter"
@@ -98,7 +103,9 @@ def bundle(root):
             if len(files) != 1 or "-of-" in files[0].name:
                 raise ValueError(f"missing or ambiguous {part} weights")
         for file in files:
-            identify(file)
+            tensors = identify(file, tensor_names=True)
+            if indexes and tensors != {k for k,v in mapping.items() if v == file.name}:
+                raise ValueError("component shard index mismatch")
     for part in ["tokenizer"] + (["tokenizer_2"] if xl else []):
         folder = root / part
         if folder.is_symlink() or not any(all((folder / f).is_file() and not (folder / f).is_symlink()

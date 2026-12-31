@@ -352,6 +352,7 @@ def main() -> None:
     parser.add_argument("--apply", action="store_true", help="confirm discovery additions interactively")
     parser.add_argument("--config", type=Path, default=default_config)
     parser.add_argument("--socket", type=Path, default=default_socket)
+    parser.add_argument("--sd-family", help="confirm lineage for a single SD checkpoint")
     parser.add_argument("--converter", type=Path)
     args = parser.parse_intermixed_args()
     if args.command == "doctor":
@@ -373,7 +374,7 @@ def main() -> None:
         if not args.roots:
             parser.error("discover requires at least one model folder")
         try:
-            discover_cli(args.config.expanduser(), args.roots, args.apply)
+            discover_cli(args.config.expanduser(), args.roots, args.apply, args.sd_family)
         except (ValueError, OSError, EOFError) as exc:
             parser.error(str(exc))
         return

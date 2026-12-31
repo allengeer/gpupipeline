@@ -174,7 +174,7 @@ def _scan(roots: list[Path], models: list[dict]) -> tuple[list[dict], dict]:
                 arch = identify(path)
                 if arch not in PROFILES:
                     raise ValueError(f"{arch} is not a standalone SD checkpoint")
-                row.update(task="image-generation", sd_architecture=arch, sd_family=arch,
+                row.update(task="image-generation", sd_architecture=arch, sd_family=None,
                            modalities=["text", "image-input", "image-output"], max_reference_images=1,
                            memory_bytes=max(8 if arch == "sd15" else 16, (total * 2) >> 30) << 30)
             elif runtime == "llama.cpp":
@@ -227,7 +227,9 @@ def _scan(roots: list[Path], models: list[dict]) -> tuple[list[dict], dict]:
                     base = file.parent.parent
                     encoder = base / "text_encoders/umt5-xxl-encoder-Q4_K_M.gguf"
                     vae = base / "split_files/vae/wan2.2_vae.safetensors"
-                    if any(p.is_symlink() for p in [encoder.parent, vae.parent, vae.parent.parent]):
+                    if not base.is_relative_to(root):
+                        problem(file, "Select the Wan bundle root including encoder and VAE")
+                    elif any(p.is_symlink() for p in [encoder.parent, vae.parent, vae.parent.parent]):
                         problem(file, "Linked Wan component folder")
                     else:
                         inspect(file, [file, encoder, vae], "wan")
@@ -277,7 +279,7 @@ def _private_file(config: Path, data: bytes, label: str) -> Path:
     return path
 
 
-def discover_cli(config: Path, roots: list[Path], apply: bool) -> None:
+def discover_cli(config: Path, roots: list[Path], apply: bool, sd_family=None) -> None:
     if not roots:
         raise ValueError("select at least one folder")
     config = config.expanduser()
@@ -297,6 +299,12 @@ def discover_cli(config: Path, roots: list[Path], apply: bool) -> None:
                  for row in preview[0] if row["status"] == "add"]
     if not apply or not additions:
         return
+    if sd_family:
+        targets = [entry for entry in additions if entry.get("sd_architecture")]
+        if len(targets) != 1:
+            raise ValueError("Confirm one SD checkpoint at a time")
+        targets[0]["sd_family"] = sd_family
+        print(f"Confirming {sd_family} for {targets[0]['name']}")
     for entry in additions:
         RuntimeModel(**entry)
     if input(f"Add {len(additions)} model(s) to {config}? Type yes to confirm: ").strip() != "yes":

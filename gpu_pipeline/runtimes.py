@@ -52,6 +52,7 @@ class RuntimeModel:
     sdcpp_llm_path: str | None = None
     sdcpp_vae_path: str | None = None
     max_reference_images: int | None = None
+    verified_sd_pairs: dict[str, str] | None = None
     sd_architecture: str | None = None
     sd_family: str | None = None
     revision: str | None = None
@@ -61,7 +62,8 @@ class RuntimeModel:
         from .sd_checkpoints import PROFILES
         if self.sd_architecture or self.sd_family:
             if (self.runtime != "sd-cli" or self.task != "image-generation"
-                    or self.sd_family not in PROFILES.get(self.sd_architecture, ())):
+                    or self.sd_architecture not in PROFILES
+                    or (self.sd_family and self.sd_family not in PROFILES[self.sd_architecture])):
                 raise ValueError("Invalid Stable Diffusion architecture or training family")
         constraints(self)
 
