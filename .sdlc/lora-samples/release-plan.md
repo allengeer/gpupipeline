@@ -1,0 +1,3 @@
+# 0.8.1 release extension
+The user asked to continue the local preview work to release. Extend the accepted plan to pyproject.toml, SwiftClient/project.yml, SwiftClient/GPUPipelineDesktop.xcodeproj/project.pbxproj, scripts/package_macos.sh (helper build number only), docs and release evidence. Include the test-only exit probe retry in PR #30. Keep the sample cache external. Use 0.8.1 build 11, run the Python and Swift suites, CI benchmarks and package upgrade and rollback checks, verify signing and notarization, and confirm CI before publishing the exact tested installer and checksum. Preserve existing model registrations and queue. No forced restart of a running client.
+Approved by user for build, merge and publication after verification.
