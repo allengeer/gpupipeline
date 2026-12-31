@@ -1,5 +1,7 @@
 # GPU Pipeline 0.9.0 candidate
 
+[0.9.0 release candidate](release-0.9.0.md) · Migration checklist and validation results
+
 ## Desktop
 Use the PKG for a new installation. For an existing 0.8.1 installation, quit the desktop app and replace it with the **signed and notarized** GPUPipelineDesktop.app from the release ZIP in the same Applications folder. Open it once per user. The build replaces the desktop and widget together. The Monitor and Python wheel travel inside the desktop app. Existing Python installations, native engines, model folders and user preferences stay in place.
 

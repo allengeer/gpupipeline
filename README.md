@@ -1,5 +1,7 @@
 # GPU Pipeline
 
+[0.9.0 release candidate](docs/release-0.9.0.md) · Upgrade steps, checkpoint support and measured render times
+
 **One Mac. Many AI apps. Fewer model reloads.**
 
 <a href="https://github.com/cogforce/gpupipeline/wiki/Mixed-Queue-Experiment">

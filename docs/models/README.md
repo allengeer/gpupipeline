@@ -1,5 +1,7 @@
 # GPU Pipeline model catalog
 
+[0.9.0 release candidate](../release-0.9.0.md) · Tested SDXL checkpoints and sampling defaults
+
 The [0.8.1 socket snapshot](catalog.md) lists all 44 configured aliases on the reference Mac. The guides below cover individual models and shared workflows. Pages describe model-specific context fields, platform/framework, prompting format, result shape, and limitations.
 
 Use the service alias in `InferenceClient.infer(model:context:)` or `InferenceClient.submit(model:context:)`. Common completion fields such as `status`, `error`, token counts, and queue/load/inference timings are documented in [app adoption](../app-adoption.md). The model list is local configuration, so an alias may be unavailable on another machine until its weights and runtime dependencies are configured there.
