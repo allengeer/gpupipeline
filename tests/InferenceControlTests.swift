@@ -6,11 +6,21 @@ struct InferenceControlTests {
     static func main() async throws {
         let legacyRow = #"{"id":"a","path":"p","hint":"","missing":false,"name":"Ink","family":"klein-9b","category":"Uncategorized","trigger":"","negative":false,"strength":1}"#
         let old = try JSONDecoder().decode(AdapterCatalog.Adapter.self, from: Data(legacyRow.utf8))
-        precondition(old.preview == nil && old.displayCategory == "Uncategorized")
+        precondition(old.preview == nil && old.sample == nil && old.displayCategory == "Uncategorized")
         let extra = #","suggested_category":"Ink","compatible_models":["a"],"result":{"kind":"file"}}"#
         let card = try JSONDecoder().decode(AdapterCatalog.Adapter.self, from: Data((String(legacyRow.dropLast()) + extra).utf8))
         precondition(card.displayCategory == "Ink (suggested)" && card.compatible_models == ["a"])
         precondition(card.changes["suggested_category"] == nil)
+        let sample = #"{"path":"/tmp/example.jpg","mime_type":"image/jpeg","width":512,"height":768,"source":"https://image.civitai.com/test.jpg"}"#
+        let sampleRow = String(legacyRow.dropLast()) + #","sample":"# + sample + "}"
+        let sampled = try JSONDecoder().decode(AdapterCatalog.Adapter.self, from: Data(sampleRow.utf8))
+        precondition(sampled.sample?.width == 512 && sampled.sample?.height == 768 && sampled.preview == nil)
+        precondition(sampled.changes["sample"] == nil)
+        let model = #"{"name":"base","runtime":"sd-cli","path":"p","memory_bytes":4,"context_size":0}"#
+        let indexed = String(model.dropLast()) + #","lora_samples":{"a":"# + sample + "}}"
+        let indexedModel = try JSONDecoder().decode(ModelInfo.self, from: Data(indexed.utf8))
+        precondition(indexedModel.lora_samples?[sampled.id]?.path == sampled.sample?.path)
+        precondition(indexedModel.lora_samples?[sampled.id]?.source == "https://image.civitai.com/test.jpg")
         let gib = 1 << 30
         func reading(_ used: Int, _ budget: Int) -> ModelMemoryReading {
             ModelMemoryReading(status: ["estimated_model_bytes": used, "memory_budget_bytes": budget])
@@ -37,7 +47,7 @@ struct InferenceControlTests {
         precondition(route?.result?.objectValue?["kind"]?.stringValue == "file")
         let legacyModel = #"{"name":"legacy","runtime":"mlx","path":"p","memory_bytes":1,"context_size":0}"#
         let decoded = try JSONDecoder().decode(ModelInfo.self, from: Data(legacyModel.utf8))
-        precondition(decoded.verification == nil && decoded.result == nil)
+        precondition(decoded.verification == nil && decoded.result == nil && decoded.lora_samples == nil)
         let limits = models.first { $0.name == "draw" }?.input_constraints
         precondition(limits?.accepts_reference_images == true && limits?.requires_prompt == true)
         precondition(limits?.max_images == 2)

@@ -210,11 +210,17 @@ struct ImageEditor: View {
         let reason = row.missing ? "File missing" : row.family.isEmpty ? "Confirm checkpoint family" :
             row.family != checkpoint?.family ? "Requires \(row.family)" : ""
         DisclosureGroup {
-            if let sample = row.preview, !row.missing, row.family == "klein-9b",
+            if let sample = row.preview, !row.missing,
                let image = NSImage(contentsOfFile: sample.path) {
                 Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 160)
                     .accessibilityLabel("Sample for " + row.name)
                 Text("Strength \(sample.strength, specifier: "%.2f") · \(sample.reference_count) references")
+            } else if !row.missing, let sample = row.sample,
+                      let image = NSImage(contentsOfFile: sample.path) {
+                Image(nsImage: image).resizable().scaledToFit().frame(maxHeight: 160)
+                    .accessibilityLabel("Catalog sample for " + row.name)
+                Text("Catalog sample · \(sample.width) × \(sample.height)")
+                    .font(.caption).help(sample.source)
             } else {
                 Label("No verified sample", systemImage: "photo")
             }

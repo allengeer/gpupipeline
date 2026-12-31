@@ -108,7 +108,14 @@ public struct ModelInputConstraints: Decodable, Sendable {
     public let max_reference_bytes: Int?
 }
 
+/// Locally cached catalog still. The source identifies its origin, not an inference recipe.
+public struct LoRASample: Decodable, Sendable {
+    public let path, mime_type, source: String
+    public let width, height: Int
+}
+
 public struct ModelInfo: Decodable, Sendable {
+    public let lora_samples: [String: LoRASample]?
     public let architecture, family, revision: String?
     public let name: String
     public let runtime: String
@@ -497,6 +504,7 @@ public struct AdapterCatalog: Decodable, Sendable {
             public let strength: Double
         }
         public let preview: Preview?
+        public let sample: LoRASample?
         public let suggested_category: String?
         public let compatible_models: [String]?
         public let inputs, result: PipelineJSONValue?
