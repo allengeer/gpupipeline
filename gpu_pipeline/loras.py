@@ -11,12 +11,17 @@ from pathlib import Path
 
 from .discovery import _private_file, adapter_files, inspect_adapter
 
-FAMILIES = ("klein-4b", "klein-9b", "klein-base-9b")
+from .sd_checkpoints import FAMILIES as SD_FAMILIES, PROFILES, adapter_family
+
+KLEIN = ("klein-4b", "klein-9b", "klein-base-9b")
+
+
+FAMILIES = KLEIN + SD_FAMILIES
 
 
 def family(name):
     text = re.sub("[^a-z0-9]", "", name.lower())
-    matches = [key for key in FAMILIES if key.replace("-", "") in text]
+    matches = [key for key in KLEIN if key.replace("-", "") in text]
     return matches[0] if len(matches) == 1 else ""
 
 
@@ -39,6 +44,8 @@ def number(value, low, high, label):
 
 
 def supported(cfg):
+    if getattr(cfg, "sd_architecture", None):
+        return cfg.sd_family
     return (cfg.task == "image-generation" and cfg.runtime in ("sd-cli", "stable-diffusion.cpp")
             and family(Path(cfg.path).name))
 
@@ -78,6 +85,13 @@ def card(row, models):
                   loras=dict(ordered=True, id=key, enabled=True, use_trigger=False,
                              strength=dict(min=-2 if row["negative"] else 0,
                                            max=2, default=row["strength"])))
+    if row["family"] in SD_FAMILIES:
+        inputs.update(negative_prompt=dict(type="string"), strength=dict(min=0, max=1, default=0.65),
+                      sampler=["euler", "euler_a", "heun", "dpm2", "dpm++2m"],
+                      mask_path=dict(type="local_png", requires="initial_image"))
+        inputs["image_paths"]["max"] = 1
+        inputs["steps"]["default"] = 24
+        inputs["guidance"]["default"] = 7
     return dict(row, missing=missing, suggested_category=suggestion, preview=preview,
                 compatible_models=aliases, inputs=inputs,
                 result=dict(kind="file", mime_type="image/png", field="path",
@@ -140,6 +154,7 @@ class Catalog:
                     hint = family(entry["hint"])
                     # A generic 9B label cannot distinguish distilled from base.
                     target = hint if hint in ("klein-4b", "klein-base-9b") else ""
+                    target = target or adapter_family(entry["hint"])
                     rows[key] = dict(entry, id=key, family=target, strength=1.0, negative=False)
                 except (OSError, ValueError, RecursionError) as exc:
                     warnings.append(f"{path}: {exc}")
@@ -156,6 +171,10 @@ class Catalog:
                     row = rows[key] | patch
                     if row["family"] not in (*FAMILIES, ""):
                         raise ValueError("Unknown checkpoint family")
+                    detected = adapter_family(row.get("hint", ""))
+                    if detected and row["family"] and not any(
+                            detected in group and row["family"] in group for group in PROFILES.values()):
+                        raise ValueError("LoRA architecture conflicts with metadata")
                     for field in ("name", "category", "trigger"):
                         value = row[field]
                         if not isinstance(value, str) or len(value) > 256 or (field != "trigger" and not value.strip()):
@@ -190,6 +209,8 @@ class Catalog:
     def resolve(self, cfg, context, *, verify_files=True):
         rows = self.snapshot()
         items = context.get("loras")
+        if "loras" not in context and getattr(cfg, "sd_architecture", None) and not cfg.lora_path:
+            return []
         if "loras" not in context:
             if cfg.name not in self.defaults:
                 raise ValueError("Configured LoRA missing or invalid")
@@ -212,7 +233,9 @@ class Catalog:
             scale = number(item.get("strength", row["strength"]), -2 if row["negative"] else 0, 2, "LoRA strength")
             if not enabled or not scale:
                 continue
-            if not supported(cfg) or row["family"] != supported(cfg):
+            opt_in = context.get("allow_cross_lineage") is True and getattr(cfg, "sd_architecture", None) == "sdxl"
+            if not supported(cfg) or (row["family"] != supported(cfg) and
+                                      not (opt_in and row["family"] in PROFILES["sdxl"])):
                 raise ValueError(f"Confirm compatibility of {row['name']} with {cfg.name}")
             source = Path(row["path"])
             if source.is_symlink() or not source.is_file() or (verify_files and digest(source) != key):

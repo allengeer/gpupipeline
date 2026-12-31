@@ -24,6 +24,9 @@ _SUMMARIES = {
 
 def descriptor(cfg):
     task = getattr(cfg, "task", "chat")
+    if task == "video-generation":
+        return dict(kind="file", field="path", mime_type="video/mp4",
+                    fields=["width", "height", "frames", "fps", "duration_seconds"])
     if task in _IMAGES:
         return dict(kind="file", field="path", mime_type="image/png", fields=["width", "height"])
     if task == "material-maps":
@@ -53,6 +56,8 @@ def modalities(cfg):
     task = getattr(cfg, "task", "chat")
     if task in _IMAGES | {"material-maps"}:
         values.append("image-output")
+    elif task == "video-generation":
+        values.append("video-output")
     elif task == "tts":
         values.append("audio-output")
     elif task == "3d-reconstruction":
@@ -98,8 +103,12 @@ def _snapshot(cfg):
     for key in ("mmproj_path", "lora_path", "control_path", "sdcpp_llm_path", "sdcpp_vae_path"):
         if getattr(cfg, key, None):
             required[key] = getattr(cfg, key)
-    if cfg.task == "image-generation" and cfg.runtime in ("sd-cli", "stable-diffusion.cpp"):
+    if not cfg.sd_architecture and cfg.task == "image-generation" and cfg.runtime in ("sd-cli", "stable-diffusion.cpp"):
         required.update(sdcpp_vae_path=cfg.sdcpp_vae_path, sdcpp_llm_path=cfg.sdcpp_llm_path)
+    if cfg.task == "video-generation":
+        from .wan import tool
+        required.update(umt5=cfg.sdcpp_llm_path, wan_vae=cfg.sdcpp_vae_path,
+                        ffmpeg=tool("ffmpeg"), ffprobe=tool("ffprobe"))
     if cfg.task == "controlled-generation":
         required["control_path"] = cfg.control_path
     if cfg.task == "material-maps":
@@ -178,6 +187,11 @@ def validated(cfg, output):
     if kind != "file":
         return False
     path = output.get("path")
+    if cfg.task == "video-generation":
+        if not _file(path, b""):
+            return False
+        with open(path, "rb") as stream:
+            return stream.read(8)[4:] == b"ftyp" and output["frames"] > 0
     if cfg.task == "tts":
         if not _file(path, b"RIFF"):
             return False

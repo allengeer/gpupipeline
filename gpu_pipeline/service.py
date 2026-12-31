@@ -57,7 +57,8 @@ class PipelineService:
             dict(name=name, input_constraints=constraints(cfg), runtime=cfg.runtime, path=cfg.path,
                  task=getattr(cfg, "task", "chat"), modalities=modalities(cfg),
                  memory_bytes=cfg.memory_bytes, context_size=cfg.context_size,
-                 result=descriptor(cfg), verification=evidence.describe(cfg) if evidence else
+                 architecture=getattr(cfg, "sd_architecture", None), family=getattr(cfg, "sd_family", None),
+                 revision=getattr(cfg, "revision", None), result=descriptor(cfg), verification=evidence.describe(cfg) if evidence else
                  dict(state="unverified", reason="no_matching_run"))
             for name, cfg in self.pipeline.backend.models.items()
         ]
@@ -346,12 +347,27 @@ def main() -> None:
 
     default_config, default_socket = default_paths()
     parser = argparse.ArgumentParser(prog="gpu-pipeline")
-    parser.add_argument("command", choices=("serve", "init-config", "discover"))
+    parser.add_argument("command", choices=("serve", "init-config", "discover", "convert-sd", "doctor"))
     parser.add_argument("roots", nargs="*", type=Path, metavar="folder")
     parser.add_argument("--apply", action="store_true", help="confirm discovery additions interactively")
     parser.add_argument("--config", type=Path, default=default_config)
     parser.add_argument("--socket", type=Path, default=default_socket)
+    parser.add_argument("--converter", type=Path)
     args = parser.parse_intermixed_args()
+    if args.command == "doctor":
+        from .capabilities import Evidence
+        models, _ = load_runtime_config(args.config.expanduser())
+        report = {m.name: Evidence().describe(m) for m in models}
+        print(json.dumps(report, indent=2))
+        if any(r["state"] == "blocked" for r in report.values()):
+            raise SystemExit(1)
+        return
+    if args.command == "convert-sd":
+        from .sd_checkpoints import convert
+        if len(args.roots) != 1:
+            parser.error("choose one Diffusers folder")
+        print(convert(args.roots[0], args.converter))
+        return
     if args.command == "discover":
         from .discovery import discover_cli
         if not args.roots:

@@ -1,0 +1,80 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+from types import SimpleNamespace
+from gpu_pipeline.sd_checkpoints import identify, adapter_family, bundle
+from gpu_pipeline.discovery import _scan
+from gpu_pipeline.runtimes import RuntimeModel
+from gpu_pipeline.loras import Catalog
+from gpu_pipeline.inputs import resolve_inputs
+from gpu_pipeline import image_jobs
+
+
+def checkpoint(file, width):
+    prefixes = ["cond_stage_model.x"] if width == 768 else ["conditioner.embedders.0.x","conditioner.embedders.1.x"]
+    keys = prefixes + ["first_stage_model.x", "model.diffusion_model.a.attn2.to_k.weight"]
+    header = json.dumps({k:dict(shape=[1,width], data_offsets=[i,i+1]) for i,k in enumerate(keys)}).encode()
+    file.write_bytes(len(header).to_bytes(8,"little") + header + bytes(len(keys)))
+
+
+class SDTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.path = self.root/"checkpoint.safetensors"
+        checkpoint(self.path, 2048)
+        self.cfg = RuntimeModel("sd", "sd-cli", str(self.path), 1, task="image-generation",
+                                sd_architecture="sdxl", sd_family="pony")
+
+    def test_discovery(self):
+        self.assertEqual(identify(self.path), "sdxl")
+        folder = self.root / "sub"
+        folder.mkdir()
+        checkpoint(folder/"second.safetensors", 768)
+        checkpoint(folder/"bad.safetensors", 1280)
+        rows,_ = _scan([self.root],[dict(name="control", path=str(self.path), task="controlled-generation")])
+        self.assertEqual({r["sd_architecture"] for r in rows if r["status"]=="add"}, {"sdxl","sd15"})
+        self.path.write_bytes(self.path.read_bytes()[:-1])
+        with self.assertRaises(ValueError):
+            identify(self.path)
+
+    def test_bundle(self):
+        (self.root/"model_index.json").write_text('{"_class_name":"StableDiffusionPipeline"}')
+        for k in ["unet","text_encoder","vae","tokenizer"]:
+            d = self.root/k
+            d.mkdir()
+            (d/"config.json").write_text('{"cross_attention_dim":768}')
+            checkpoint(d/"model.safetensors",768)
+        (d/"tokenizer.json").write_text("{}")
+        self.assertEqual(bundle(self.root),"sd15")
+        (self.root/"unet/model.safetensors.index.json").write_text('{"weight_map":{"w":"missing.safetensors"}}')
+        with self.assertRaises(ValueError):
+            bundle(self.root)
+
+    def test_compatibility(self):
+        self.assertEqual(adapter_family("sdxl_base_v1-0 stable-diffusion-v1/lora"), "")
+        self.assertEqual(adapter_family("sdxl_base_v0-9"), "")
+        self.assertEqual(adapter_family("illustrious-xl"), "illustrious")
+        c = Catalog([self.cfg], self.root/"loras.json")
+        c.rows = {"a":dict(family="sd15", strength=1, negative=False,name="test")}
+        with self.assertRaisesRegex(ValueError, "compatibility"):
+            c.resolve(self.cfg, dict(loras=[dict(id="a")],allow_cross_lineage=True))
+        with self.assertRaises(ValueError):
+            resolve_inputs(self.cfg,dict(prompt="x",image_paths=[str(self.path)]*2))
+
+    def test_sd_edit(self):
+        image = next(Path("gpu_pipeline/previews").glob("*.png")).resolve()
+        catalog = Catalog([self.cfg], self.root/"loras.json")
+        def runner(cmd,cwd):
+            self.assertIn("--mask",cmd)
+            self.assertIn("-m",cmd)
+            self.assertNotIn("--llm",cmd)
+            (cwd/"result.png").write_bytes(image.read_bytes())
+            return SimpleNamespace(returncode=0,stdout=b"",stderr=b"")
+        with patch.object(image_jobs,"HOME",self.root), patch.object(image_jobs,"executable",return_value="sd-cli"):
+            result = image_jobs.run(self.cfg,dict(prompt="x", image_paths=[str(image)],mask_path=str(image)),
+                                    runner=runner,catalog=catalog)
+            self.assertEqual(result["reference_count"],1)

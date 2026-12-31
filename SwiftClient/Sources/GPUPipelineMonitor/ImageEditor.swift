@@ -316,7 +316,7 @@ private struct AdapterSettings: View {
         TextField("Trigger words", text: $row.trigger)
         Picker("Family", selection: $row.family) {
             Text("Unconfirmed").tag("")
-            ForEach(["klein-4b", "klein-9b", "klein-base-9b"], id: \.self) { Text($0).tag($0) }
+            ForEach(["klein-4b", "klein-9b", "klein-base-9b", "sd15", "sdxl", "juggernaut-15", "juggernaut-xl", "pony", "illustrious"], id: \.self) { Text($0).tag($0) }
         }
         Toggle("Adapter supports negative strength", isOn: $row.negative)
         Stepper("Default \(row.strength, specifier: "%.2f")", value: $row.strength, in: (row.negative ? -2 : 0)...2, step: 0.05)

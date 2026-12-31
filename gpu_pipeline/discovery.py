@@ -133,6 +133,11 @@ def _coreml(path: Path, files: dict[str, int]) -> str:
     raise ValueError("uncertain Core ML task, verify image input and output")
 
 
+def _gguf_magic(path):
+    with path.open("rb") as handle:
+        return handle.read(4) == b"GGUF"
+
+
 def _scan(roots: list[Path], models: list[dict]) -> tuple[list[dict], dict]:
     """Return preview rows and file identities used to detect stale previews."""
     rows: dict[Path, dict[str, Any]] = {}
@@ -152,12 +157,27 @@ def _scan(roots: list[Path], models: list[dict]) -> tuple[list[dict], dict]:
                 if not stat.S_ISREG(info.st_mode) or not os.access(file, os.R_OK):
                     raise ValueError(f"unreadable or non-regular file {file}")
                 identities[file] = info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns
-                sizes[str(file.relative_to(path))] = info.st_size
+                sizes[str(file if runtime == "wan" else file.relative_to(path))] = info.st_size
             total = sum(sizes.values())
             row["memory_bytes"] = (total * 5 + 3) // 4
             if not total or not alias:
                 raise ValueError("empty model or alias")
-            if runtime == "llama.cpp":
+            if runtime == "wan":
+                if not all(sizes.values()) or not all(_gguf_magic(f) for f in files[:2]):
+                    raise ValueError("Incomplete Wan model or UMT5")
+                row.update(name="wan22-ti2v-5b", runtime="sd-cli", task="video-generation",
+                           sdcpp_llm_path=str(files[1]), sdcpp_vae_path=str(files[2]),
+                           memory_bytes=20 << 30, max_reference_images=1,
+                           modalities=["text","image-input","video-output"])
+            elif runtime == "sd-cli":
+                from .sd_checkpoints import identify, PROFILES
+                arch = identify(path)
+                if arch not in PROFILES:
+                    raise ValueError(f"{arch} is not a standalone SD checkpoint")
+                row.update(task="image-generation", sd_architecture=arch, sd_family=arch,
+                           modalities=["text", "image-input", "image-output"], max_reference_images=1,
+                           memory_bytes=max(8 if arch == "sd15" else 16, (total * 2) >> 30) << 30)
+            elif runtime == "llama.cpp":
                 row["task"] = _gguf(path)
             elif runtime == "coreml":
                 row.update(task=_coreml(path, sizes), modalities=["image"])
@@ -180,7 +200,8 @@ def _scan(roots: list[Path], models: list[dict]) -> tuple[list[dict], dict]:
         scanned.add(root)
         for base, dirs, names in os.walk(root, onerror=onerror):
             folder = Path(base)
-            dirs[:] = sorted(d for d in dirs if not (folder / d).is_symlink())
+            dirs[:] = sorted(d for d in dirs if not (folder / d).is_symlink()
+                             and d not in (".hotmodel-partials", ".cache") and not d.endswith(".incomplete"))
             if folder.suffix.lower() in _CORE:
                 dirs.clear()
                 bundle = []
@@ -189,17 +210,39 @@ def _scan(roots: list[Path], models: list[dict]) -> tuple[list[dict], dict]:
                 inspect(folder, bundle, "coreml")
                 continue
             files = [folder / name for name in sorted(names) if not (folder / name).is_symlink()]
+            if "model_index.json" in names:
+                from .sd_checkpoints import bundle
+                try:
+                    arch = bundle(folder)
+                    problem(folder, f"Complete {arch} Diffusers components. Use convert-sd with a local converter.")
+                except (ValueError, OSError, RecursionError) as exc:
+                    problem(folder, str(exc))
+                dirs[:] = [d for d in dirs if d not in {"unet", "vae", "text_encoder", "text_encoder_2",
+                                                          "tokenizer", "tokenizer_2", "scheduler"}]
+            single = "config.json" not in names and "model.safetensors.index.json" not in names
             for file in files:
-                if file.suffix.lower() == ".gguf":
+                if single and file.suffix.lower() == ".safetensors":
+                    inspect(file, [file], "sd-cli")
+                elif file.name.lower().startswith("wan2.2-ti2v-5b") and file.suffix.lower() == ".gguf":
+                    base = file.parent.parent
+                    encoder = base / "text_encoders/umt5-xxl-encoder-Q4_K_M.gguf"
+                    vae = base / "split_files/vae/wan2.2_vae.safetensors"
+                    if any(p.is_symlink() for p in [encoder.parent, vae.parent, vae.parent.parent]):
+                        problem(file, "Linked Wan component folder")
+                    else:
+                        inspect(file, [file, encoder, vae], "wan")
+                elif file.suffix.lower() == ".gguf" and file.name.lower().startswith(("wan2.2-", "umt5-")):
+                    problem(file, "Specialized video component or unsupported motion workflow")
+                elif file.suffix.lower() == ".gguf":
                     inspect(file, [file], "llama.cpp")
                 elif file.suffix.lower() == ".mlmodel":
                     inspect(file, [file], "coreml")
             has_weights = any(p.suffix == ".safetensors" or p.name == "model.safetensors.index.json" for p in files)
-            if has_weights or ("config.json" in names and "tokenizer.json" in names):
+            if (has_weights and not single) or ("config.json" in names and "tokenizer.json" in names):
                 inspect(folder, [p for p in files if p.suffix in {".safetensors", ".json", ".model"}
                                  and p.is_file()], "mlx")
 
-    known = {Path(m["path"]).expanduser().resolve(): m["name"] for m in models}
+    known = {Path(m["path"]).expanduser().resolve(): m["name"] for m in models if m.get("task") != "controlled-generation"}
     absent = [p for p in known if not p.exists()]
     missing = {p.name.casefold(): p for p in absent}
     for path in absent:
