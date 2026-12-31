@@ -1,0 +1,18 @@
+# 0.9.0 build 12 validation
+
+Tested commit b628b9c in an isolated scheduler with the installed Metal worker. The live socket was idle with no resident model at dispatch checks. Each job used seed 42 and 512 × 512 pixels. Timings are one observed wall time per job including worker startup. They do not estimate steady-state throughput.
+
+| Checkpoint | Input | Seconds |
+|---|---|---:|
+| DreamShaper XL Lightning SFW | Text | 10.82 |
+| DreamShaper XL Lightning | Text | 12.28 |
+| Illustrious XL v2 | Text | 17.82 |
+| Juggernaut XI | Text | 18.00 |
+| Lustify inpainting | First image and center mask | 18.28 |
+| DreamShaper XL Lightning SFW | Same text with TileMapStyle v1 at 0.65 | 11.13 |
+
+All six decoded as nonuniform RGB PNGs. The LoRA passed the worker's tensor application check. The fixed-seed LoRA comparison differed by 49.8 intensity levels per channel on average. Inpainting differed by 49.6 inside the mask and 9.2 outside. Do not promise exact background preservation. No evidence of cross-lineage compatibility is implied.
+
+The validation app passed strict Developer ID verification for team Z4XV8FPRJF. Apple accepted notarization request b03fe784-8c0d-43bb-9d2d-4a8c7669cdae. Gatekeeper assessed it as Notarized Developer ID. This binary has no Sparkle public key. Its updater and service activation are disabled. Any subsequent key-bearing binary requires a new signature and ticket.
+
+Stapling and ticket validation passed. The extracted validation ZIP passed deep signature verification and Gatekeeper assessment.
