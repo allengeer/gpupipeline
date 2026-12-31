@@ -483,6 +483,22 @@ public struct AdapterCatalog: Decodable, Sendable {
     }
     public struct Adapter: Decodable, Identifiable, Sendable {
         public let id, path, hint: String
+        public struct Preview: Decodable, Sendable {
+            public let path, mime_type: String
+            public let width, height, reference_count, seed: Int
+            public let strength: Double
+        }
+        public let preview: Preview?
+        public let suggested_category: String?
+        public let compatible_models: [String]?
+        public let inputs, result: PipelineJSONValue?
+        public var displayCategory: String {
+            if let suggestion = suggested_category,
+               category.isEmpty || category.lowercased() == "uncategorized" {
+                return suggestion + " (suggested)"
+            }
+            return category
+        }
         public let missing: Bool
         public var name, family, category, trigger: String
         public var negative: Bool
