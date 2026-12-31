@@ -32,6 +32,12 @@ struct InferenceControlTests {
         let confirmed = try await client.loras(changes: [], revision: catalog.revision)
         precondition(confirmed.revision == catalog.revision)
         let models = try await client.models()
+        let route = models.first { $0.name == "draw" }
+        precondition(route?.verification?.state == "unverified")
+        precondition(route?.result?.objectValue?["kind"]?.stringValue == "file")
+        let legacyModel = #"{"name":"legacy","runtime":"mlx","path":"p","memory_bytes":1,"context_size":0}"#
+        let decoded = try JSONDecoder().decode(ModelInfo.self, from: Data(legacyModel.utf8))
+        precondition(decoded.verification == nil && decoded.result == nil)
         let limits = models.first { $0.name == "draw" }?.input_constraints
         precondition(limits?.accepts_reference_images == true && limits?.requires_prompt == true)
         precondition(limits?.max_images == 2)
