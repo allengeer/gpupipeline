@@ -16,3 +16,7 @@ All six decoded as nonuniform RGB PNGs. The LoRA passed the worker's tensor appl
 The validation app passed strict Developer ID verification for team Z4XV8FPRJF. Apple accepted notarization request b03fe784-8c0d-43bb-9d2d-4a8c7669cdae. Gatekeeper assessed it as Notarized Developer ID. This binary has no Sparkle public key. Its updater and service activation are disabled. Any subsequent key-bearing binary requires a new signature and ticket.
 
 Stapling and ticket validation passed. The extracted validation ZIP passed deep signature verification and Gatekeeper assessment.
+
+## Service transition test
+
+The extracted archive passed strict deep signature checks before and after the service test. Ran its embedded activation code with temporary home, plist and Unix socket paths. Replaced launchctl with direct process management. The installed 0.8.1 interpreter created a completed SQLite fixture. The 0.8.1 process, staged 0.9.0 process and restored 0.8.1 process each returned the same result for the original request ID. The five-entry fixture config retained identical bytes. Forcing the postflight check to fail restored the old plist and daemon. This exercises service recovery and does not cover the Sparkle desktop transition, real launchd or login recovery.
