@@ -20,3 +20,9 @@ Stapling and ticket validation passed. The extracted validation ZIP passed deep 
 ## Service transition test
 
 The extracted archive passed strict deep signature checks before and after the service test. Ran its embedded activation code with temporary home, plist and Unix socket paths. Replaced launchctl with direct process management. The installed 0.8.1 interpreter created a completed SQLite fixture. The 0.8.1 process, staged 0.9.0 process and restored 0.8.1 process each returned the same result for the original request ID. The five-entry fixture config retained identical bytes. Forcing the postflight check to fail restored the old plist and daemon. This exercises service recovery and does not cover the Sparkle desktop transition, real launchd or login recovery.
+
+## Cogforce candidate (supersedes the keyless validation archive)
+
+Merged Cogforce main 3053121 and updated the Sparkle feed and release enclosure. The release-selection Swift checks passed. The rebuilt desktop embeds the Keychain account's public key. Apple accepted 72a157c0-cdd4-4c56-873f-ee696d8c7939. Stapling, Gatekeeper, strict deep verification, Sparkle signature verification, and the extracted payload's migration, rollback and lookup tests passed.
+
+The Sparkle 2.11.2 command-line driver ran as a nested helper in a disposable, separately identified host. It fetched the local appcast and signed ZIP, installed build 12 over build 11, and exited successfully. The installed executable matched the target and the signature verified. This fixture omitted the widget and activation helper to avoid changing production. The production feed, live launchd transition, widget relaunch and public distribution were not exercised. The production appcast and ZIP remain local.

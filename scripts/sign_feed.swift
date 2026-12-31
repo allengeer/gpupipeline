@@ -22,6 +22,6 @@ print("""
 <sparkle:version>\(build)</sparkle:version>
 <sparkle:shortVersionString>\(version)</sparkle:shortVersionString>
 <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-<enclosure url="https://github.com/allengeer/gpupipeline/releases/download/v\(version)/GPUPipelineDesktop.zip" length="\(bytes.count)" type="application/zip" sparkle:edSignature="\(signature.base64EncodedString())"/>
+<enclosure url="https://github.com/cogforce/gpupipeline/releases/download/v\(version)/GPUPipelineDesktop.zip" length="\(bytes.count)" type="application/zip" sparkle:edSignature="\(signature.base64EncodedString())"/>
 </item></channel></rss>
 """)
