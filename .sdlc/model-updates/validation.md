@@ -26,3 +26,13 @@ The extracted archive passed strict deep signature checks before and after the s
 Merged Cogforce main 3053121 and updated the Sparkle feed and release enclosure. The release-selection Swift checks passed. The rebuilt desktop embeds the Keychain account's public key. Apple accepted 72a157c0-cdd4-4c56-873f-ee696d8c7939. Stapling, Gatekeeper, strict deep verification, Sparkle signature verification, and the extracted payload's migration, rollback and lookup tests passed.
 
 The Sparkle 2.11.2 command-line driver ran as a nested helper in a disposable, separately identified host. It fetched the local appcast and signed ZIP, installed build 12 over build 11, and exited successfully. The installed executable matched the target and the signature verified. This fixture omitted the widget and activation helper to avoid changing production. The production feed, live launchd transition, widget relaunch and public distribution were not exercised. The production appcast and ZIP remain local.
+
+## Build 13 handoff regression
+
+The signed build 12 service activation failed to bootstrap after bootout in three of three isolated launchd trials. Exit 5 also interrupted two rollbacks. Build 13 retries that specific error up to five attempts, one second apart. A failed rollback health check retains the previous LaunchAgent backup.
+
+Three isolated real launchd trials and a fourth using the extracted signed ZIP passed activation from 0.8.1, forced postflight rollback and lookup of a previously completed request. Each test used a unique label, temporary plist and separate socket. No production daemon was restarted. All 130 automated tests, Swift release build, release selection checks, Developer ID validation, notarization, Gatekeeper and Sparkle signature checks passed. Notary request f60804c0-da23-44e1-ba30-929ea06a4bb5. ZIP SHA-256 b25b2c14f5db6bd64652e0625cbe0d47f272e93cd2c19cc7fb6b9c2c29a9dd6d.
+
+### Storage investigation
+
+The earlier 16 KiB QA SQLite file and a separate 2,805-byte render log both contain fragments of comma-separated quoted hexadecimal identifiers. The original failure log had been readable during the first QA pass. No matching kernel I/O error was found in the captured window. No writer or underlying hardware cause was confirmed. Eighty short integrity probes previously passed. The six renders on internal scratch storage persisted successfully. Keep the queue on the default internal Application Support path and preserve the affected files for further diagnosis. No database repair or automatic reset was performed.

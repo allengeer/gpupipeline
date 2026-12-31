@@ -12,7 +12,7 @@ cat > "$helper/Contents/Info.plist" <<PLIST
 <key>CFBundleIdentifier</key><string>codes.lonestar.gpupipeline.activation</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$(cat "$stage/VERSION")</string>
-<key>CFBundleVersion</key><string>12</string>
+<key>CFBundleVersion</key><string>13</string>
 <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST

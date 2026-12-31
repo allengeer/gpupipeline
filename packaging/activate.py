@@ -43,7 +43,15 @@ def reload_agent(data):
     if subprocess.run([ctl, "print", LABEL], stdout=subprocess.DEVNULL).returncode == 0:
         subprocess.run([ctl, "bootout", LABEL], check=True, timeout=30)
     atomic(AGENT, data)
-    subprocess.run([ctl, "bootstrap", DOMAIN, str(AGENT)], check=True, timeout=30)
+    # bootout can return before launchd has released the old label.
+    for attempt in range(5):
+        try:
+            subprocess.run([ctl, "bootstrap", DOMAIN, str(AGENT)], check=True, timeout=10)
+            return
+        except subprocess.CalledProcessError as error:
+            if error.returncode != 5 or attempt == 4:
+                raise
+            time.sleep(1)
 
 
 def prepare(payload, version, current):
@@ -77,22 +85,38 @@ def prepare(payload, version, current):
 
 
 def healthy(version, names):
+    return wait_for_service(version, names)
+
+
+def wait_for_service(version, names):
     for _ in range(30):
         try:
-            if (request("status").get("service_version") == version and
-                    names == {m["name"] for m in request("models")["models"]}):
-                return True
+            status = request("status")
+            actual = status.get("service_version")
+            legacy = not status.get("handoff_supported") and version in (None, "0.8.1")
+            if actual == version or (actual is None and legacy):
+                found = {m["name"] for m in request("models")["models"]}
+                if names is None or names == found:
+                    return True
         except (OSError, ValueError, RuntimeError):
             pass
         time.sleep(1)
     return False
 
 
+def restore(backup, names=None):
+    data = backup.read_bytes()
+    previous = plistlib.loads(data).get("EnvironmentVariables", {}).get("GPU_PIPELINE_RELEASE")
+    reload_agent(data)
+    if not wait_for_service(previous, names):
+        raise RuntimeError("Rollback failed health check. LaunchAgent backup retained.")
+    backup.unlink()
+
+
 def activate(payload):
     backup = HOME / "pending-update.plist"
     if backup.exists():
-        reload_agent(backup.read_bytes())
-        backup.unlink()
+        restore(backup)
         return
     version = (payload / "VERSION").read_text().strip()
     current = AGENT.read_bytes()
@@ -124,8 +148,7 @@ def activate(payload):
         if not healthy(version, names):
             raise RuntimeError("Service failed postflight")
     except Exception:
-        reload_agent(current)
-        backup.unlink()
+        restore(backup, names)
         raise
     backup.unlink()
 

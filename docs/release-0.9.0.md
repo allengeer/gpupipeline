@@ -1,4 +1,4 @@
-# GPU Pipeline 0.9.0 · build 12
+# GPU Pipeline 0.9.0 · build 13
 
 **Release candidate.** The latest public release is [0.8.1](https://github.com/cogforce/gpupipeline/releases/tag/v0.8.1). Check [Cogforce releases](https://github.com/cogforce/gpupipeline/releases) for availability before upgrading. The candidate adds signed desktop updates, individual checkpoint discovery and input rules for dedicated inpainting models.
 
@@ -28,7 +28,7 @@ gpu-pipeline discover "/path/to/DreamShaperXL_Lightning.safetensors" --sd-family
 | Lustify SDXL Inpainting | sdxl | Text, first render and center mask | 24 | 18.28 |
 | DreamShaper XL Lightning SFW | sdxl | Same text with TileMapStyle v1 at 0.65 | 6 | 11.13 |
 
-Each row is one Metal job at 512 × 512 with seed 42, including worker startup. All six PNGs decoded. The Lightning profile used guidance 2 and DPM++ 2M. Standard settings used guidance 7 and Euler. These observations do not establish a speedup or typical latency. The LoRA passed the worker’s tensor application check on the listed checkpoint only. Both SDXL refiner files still require a second-stage worker and remain excluded from standalone generation.
+Each row is one build 12 Metal job at 512 × 512 with seed 42, including worker startup. All six PNGs decoded. The Lightning profile used guidance 2 and DPM++ 2M. Standard settings used guidance 7 and Euler. These observations do not establish a speedup or typical latency. The LoRA passed the worker’s tensor application check on the listed checkpoint only. Both SDXL refiner files still require a second-stage worker and remain excluded from standalone generation.
 
 ## Client changes
 
@@ -55,4 +55,4 @@ Read the resulting PNG from `output.path` on success.
 
 ## Verification and limits
 
-All 127 automated tests passed in the candidate run, including Swift socket integration. The Cogforce build passed the Swift release checks, Apple notarization, Gatekeeper and Sparkle signature verification. A separate Sparkle test app upgraded from build 11 to 12 using a local feed, without the production widget or activation helper. A separate service test moved from 0.8.1 to 0.9.0 and forced a rollback. Configuration bytes and a saved SQLite result survived. That test managed processes directly. Live launchd cutover, widget reconnection and the public update feed remain unverified.
+All 130 automated tests passed. The build 13 updater retries transient launchd registration failures and retains the previous LaunchAgent backup until rollback passes a socket health check. Four isolated launchd trials passed the upgrade, forced rollback and saved-result lookup, including a trial with the extracted signed ZIP. The candidate passed Apple notarization, Gatekeeper and Sparkle signature verification. The earlier Sparkle desktop replacement used a separate fixture. The live public feed, production cutover and widget reconnection remain unverified.
