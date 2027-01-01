@@ -18,3 +18,15 @@ Submit a context like the following to the discovered alias.
 ```
 
 For an edit add image_paths with one absolute image path and strength from 0 to 1. For a masked edit add mask_path. Both source and mask must be PNGs matching output dimensions. Use white for the area to regenerate. This is guided diffusion and does not guarantee pixel-identical preservation. Dimensions must be multiples of 16 between 256 and 1024. Samplers include euler, euler_a, heun, dpm2 and dpm++2m. Steps range from 1 to 100. CFG guidance ranges from 0 to 30. Each enabled LoRA uses its catalog ID and strength. The output includes path, dimensions, applied layers and recipe. Check the returned result before using it.
+
+## 0.9.0 checkpoint preview
+
+Pass a single local safetensors file to discovery to avoid registering sibling variants. Omit `--apply` for read-only discovery. Confirm training lineage with the publisher before applying. An example for one DreamShaper Lightning variant follows.
+
+```sh
+gpu-pipeline discover "/path/to/DreamShaperXL_Lightning.safetensors" --sd-family sdxl --sd-profile lightning --apply
+```
+
+Use `juggernaut-xl` for Juggernaut XI and `illustrious` for Illustrious XL v2. The profile controls sampling independently of LoRA lineage. The proposed Lightning starting point uses six steps, guidance 2 and dpm++2m. Requests can override those settings. Prefer each model's `generation_defaults` over generic adapter hints.
+
+A nine-channel input convolution marks a dedicated inpainting model such as Lustify. For `checkpoint_role=inpainting` and `input_constraints.requires_mask=true`, provide a prompt, exactly one initial PNG in `image_paths` and a local PNG `mask_path`. Both must match the requested dimensions. The result is a PNG path. Text-only generation is rejected. The two SDXL refiner variants require a second-stage worker with latent handoff and remain excluded.

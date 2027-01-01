@@ -105,6 +105,7 @@ public struct ModelInputConstraints: Decodable, Sendable {
     public let accepts_inline_images: Bool
     public let min_images: Int
     public let max_images: Int?
+    public let requires_mask: Bool?
     public let max_reference_bytes: Int?
 }
 
@@ -116,6 +117,8 @@ public struct LoRASample: Decodable, Sendable {
 
 public struct ModelInfo: Decodable, Sendable {
     public let lora_samples: [String: LoRASample]?
+    public let checkpoint_role: String?
+    public let generation_defaults: PipelineJSONValue?
     public let architecture, family, revision: String?
     public let name: String
     public let runtime: String

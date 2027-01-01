@@ -26,6 +26,8 @@ def constraints(model) -> dict[str, Any]:
         from .loras import supported
         if getattr(model, "sd_architecture", None):
             maximum = 1
+            if getattr(model, "sd_role", None) == "inpainting":
+                minimum = 1
         elif supported(model):
             maximum = None
     elif task in {"vision", "video"}:
@@ -45,7 +47,7 @@ def constraints(model) -> dict[str, Any]:
         if type(cap) is not int or cap < minimum:
             raise ValueError(f"invalid max_reference_images for {model.name}")
         maximum = cap if maximum is None else min(cap, maximum)
-    return dict(accepts_prompt=accepts_prompt, requires_prompt=required,
+    return dict(requires_mask=getattr(model, "sd_role", None) == "inpainting", accepts_prompt=accepts_prompt, requires_prompt=required,
                 min_images=minimum, max_images=maximum,
                 accepts_reference_images=maximum != 0,
                 accepts_inline_images=maximum != 0 and task in CHAT_TASKS | {"vision", "video", "depth-estimation", "3d-reconstruction"},
@@ -115,6 +117,10 @@ def resolve_inputs(model, context: Any, pending: dict | None = None) -> Any:
                         raise ValueError("video input requires a non-empty frames array")
                     nested.extend(frames)
         count += len(nested)
+    if rules["requires_mask"] and "mask_path" not in pending:
+        mask = result.get("mask_path")
+        if not isinstance(mask, str) or not Path(mask).expanduser().is_file():
+            raise ValueError("Inpainting requires a local mask_path")
     if count < rules["min_images"]:
         raise ValueError(f"{task} requires at least {rules['min_images']} image(s)")
     if not count:

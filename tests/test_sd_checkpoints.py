@@ -1,3 +1,4 @@
+from dataclasses import replace
 import json
 import tempfile
 import unittest
@@ -106,3 +107,40 @@ class SDTests(unittest.TestCase):
         checkpoint(folder/"part.safetensors",768)
         with self.assertRaisesRegex(ValueError, "index mismatch"):
             bundle(self.root)
+
+    def test_inpaint_role_from_header(self):
+        from gpu_pipeline.inputs import resolve_inputs
+        raw = self.path.read_bytes()
+        n = int.from_bytes(raw[:8], 'little')
+        meta = json.loads(raw[8:8+n])
+        for channels in (9, 5):
+            meta["model.diffusion_model.input_blocks.0.0.weight"] = dict(
+                shape=[320, channels, 3, 3], data_offsets=[0, 1])
+            header = json.dumps(meta).encode()
+            self.path.write_bytes(len(header).to_bytes(8, 'little') + header + raw[8+n:])
+            row = _scan([self.root], [])[0][0]
+            if channels == 5:
+                self.assertEqual(row["status"], "review")
+                continue
+            self.assertEqual(row["sd_role"], "inpainting")
+            self.cfg = replace(self.cfg, sd_role=row["sd_role"])
+            with self.assertRaisesRegex(ValueError, "mask_path"):
+                resolve_inputs(self.cfg, {"prompt":"paint", "image_paths":[str(self.path)]})
+
+    def test_single_file_registration(self):
+        from gpu_pipeline.discovery import discover_cli
+        checkpoint(self.root/"other.safetensors", 2048)
+        config = self.root/"config.json"
+        with patch("builtins.input", return_value="yes"), patch("builtins.print"):
+            discover_cli(config, [self.path], True, "sdxl", "lightning")
+        models = json.loads(config.read_text())["models"]
+        self.assertEqual(len(models), 1)
+        self.assertEqual(models[0]["sd_profile"], "lightning")
+
+    def test_lightning(self):
+        from gpu_pipeline.sd_checkpoints import defaults
+        self.assertEqual(defaults(self.cfg)["steps"], 24)
+        self.cfg = replace(self.cfg, sd_profile="lightning")
+        self.assertEqual(defaults(self.cfg)["steps"], 6)
+        with self.assertRaises(ValueError):
+            replace(self.cfg, sd_role="inpainting")

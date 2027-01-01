@@ -22,4 +22,7 @@ xcrun notarytool store-credentials LSO --key "$work/notary.p8" --key-id "$LSO_KE
 unset LSO_IDENTITIES_P12 LSO_P12_PASSWORD LSO_NOTARY_KEY
 rm "$work/notary.p8" "$work/lso.p12"
 umask 022
+seed="${SPARKLE_SIGNING_SEED:?Missing update signing seed}"
+unset SPARKLE_SIGNING_SEED
 NOTARY_KEYCHAIN="$chain" SIGNING_MODE=release scripts/package_macos.sh
+NOTARY_KEYCHAIN="$chain" SPARKLE_SIGNING_SEED="$seed" scripts/archive_update.sh

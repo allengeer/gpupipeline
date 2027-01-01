@@ -53,9 +53,12 @@ class PipelineService:
         self._server: asyncio.AbstractServer | None = None
         self._lock = asyncio.Lock()
         self._closing = False
+        self._handoff_until = 0.0
+        self._catalog_writes = 0
         self._storage_error = None
 
     def _models(self):
+        from .sd_checkpoints import defaults
         evidence = getattr(self.pipeline.backend, "evidence", None)
         catalog = getattr(self.pipeline.backend, "loras", None)
         samples = catalog.model_samples() if hasattr(catalog, "model_samples") else {}
@@ -64,6 +67,7 @@ class PipelineService:
                  task=getattr(cfg, "task", "chat"), modalities=modalities(cfg),
                  memory_bytes=cfg.memory_bytes, context_size=cfg.context_size,
                  architecture=getattr(cfg, "sd_architecture", None), family=getattr(cfg, "sd_family", None),
+                 checkpoint_role=getattr(cfg, "sd_role", None), generation_defaults=defaults(cfg),
                  revision=getattr(cfg, "revision", None), result=descriptor(cfg), verification=evidence.describe(cfg) if evidence else
                  dict(state="unverified", reason="no_matching_run"))
             for name, cfg in self.pipeline.backend.models.items()
@@ -144,6 +148,14 @@ class PipelineService:
             op = message.get("op")
             if op == "ping":
                 await self._send(writer, {"ok": True, "service": "gpu-pipeline"})
+            elif op == "prepare_update":
+                async with self._lock:
+                    busy = (self._closing or self._catalog_writes > 0 or self._handoff_until > time.monotonic()
+                            or self.pipeline.queued_count or self.pipeline.active_model or self.pipeline.loading_model
+                            or any(j.task and not j.task.done() for j in self.jobs.values()))
+                    if not busy:
+                        self._handoff_until = time.monotonic() + 60
+                await self._send(writer, {"ready": not busy, "retryable": bool(busy)})
             elif op == "loras":
                 catalog = getattr(self.pipeline.backend, "loras", None)
                 if catalog is None:
@@ -151,8 +163,15 @@ class PipelineService:
                 roots = message.get("roots", [])
                 if not isinstance(roots, list) or not all(isinstance(r, str) and r for r in roots):
                     raise ValueError("roots must be a list of folders")
-                result = await asyncio.to_thread(catalog.query, roots, message.get("changes"),
-                                                 message.get("revision"))
+                writing = message.get("changes") is not None
+                if writing and self._handoff_until > time.monotonic():
+                    return await self._send(writer, {"error": "update in progress", "retryable": True})
+                self._catalog_writes += int(writing)
+                try:
+                    result = await asyncio.to_thread(catalog.query, roots, message.get("changes"),
+                                                     message.get("revision"))
+                finally:
+                    self._catalog_writes -= int(writing)
                 await self._send(writer, result)
             elif op == "models":
                 await self._send(writer, {"models": await asyncio.to_thread(self._models)})
@@ -163,6 +182,8 @@ class PipelineService:
                     "queued": self.pipeline.queued_count,
                     "resident_models": list(self.pipeline.resident_models),
                     "jobs": len(self.jobs),
+                    "service_version": os.getenv("GPU_PIPELINE_RELEASE"),
+                    "handoff_supported": True,
                     "memory_budget_bytes": self.pipeline.backend.memory_budget_bytes,
                     "active_model": self.pipeline.active_model,
                     "loading_model": self.pipeline.loading_model,
@@ -297,6 +318,8 @@ class PipelineService:
         async with self._lock:
             if self._closing:
                 raise RuntimeError("service stopping")
+            if self._handoff_until > time.monotonic():
+                return await self._send(writer, {"error": "update in progress", "retryable": True})
             if request_id in self.jobs:
                 raise ValueError(f"duplicate request_id {request_id!r}")
             if self.store:
@@ -460,6 +483,7 @@ def main() -> None:
     parser.add_argument("--apply", action="store_true", help="confirm discovery additions interactively")
     parser.add_argument("--config", type=Path, default=default_config)
     parser.add_argument("--socket", type=Path, default=default_socket)
+    parser.add_argument("--sd-profile", choices=["lightning"])
     parser.add_argument("--sd-family", help="confirm lineage for a single SD checkpoint")
     parser.add_argument("--converter", type=Path)
     args = parser.parse_intermixed_args()
@@ -482,7 +506,7 @@ def main() -> None:
         if not args.roots:
             parser.error("discover requires at least one model folder")
         try:
-            discover_cli(args.config.expanduser(), args.roots, args.apply, args.sd_family)
+            discover_cli(args.config.expanduser(), args.roots, args.apply, args.sd_family, args.sd_profile)
         except (ValueError, OSError, EOFError) as exc:
             parser.error(str(exc))
         return

@@ -1,0 +1,6 @@
+# Model support and installer-free updates
+Approved by user against main 2abc965. See intent.md and spec.md.
+
+1. Build the checkpoint changes separately in gpu_pipeline/sd_checkpoints.py, discovery.py, capabilities, inputs, image jobs, runtime and LoRA routing. Preview Juggernaut XI, both DreamShaper Lightning variants, Illustrious XL v2 and Lustify inpainting without rewriting live config. Probe both XL refiners. Test malformed headers, masks, profiles, adapters, output and scheduler isolation. Update Python and Swift clients, fixtures and model docs.
+2. Add idle handoff and recovery to service and queue code. Update SwiftClient host, package dependencies, packaging scripts and CI for a signed standalone archive, verified update feed and matching staged service, workers and widget. Keep PKG first-install support. Test in disposable locations, including rejected updates, busy queues, disconnects, reboot recovery and rollback.
+3. Run Python tests, Swift release build, client checks and packaging smoke tests. Use the shared scheduler for any real inference only when idle. Report unverified routes, signing prerequisites and benchmark results separately. Record review findings and provide local build artifacts. No production upgrade, restart, publishing or key changes in this scope.

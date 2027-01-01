@@ -1,5 +1,7 @@
 # Client adoption guide
 
+[0.9.0 release candidate](release-0.9.0.md) · Optional model fields, inpainting context and retry handling
+
 This guide describes how LLM Studio and World Studio can submit inference jobs to the shared GPU Pipeline service. The service owns the llama.cpp/Metal and MLX processes, keeps one model runtime resident, and arbitrates requests from both apps.
 
 ## Current app state

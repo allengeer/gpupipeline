@@ -103,6 +103,21 @@ class ChainTests(unittest.IsolatedAsyncioTestCase):
         self.task.cancel()
         await asyncio.gather(self.task, return_exceptions=True)
 
+    async def test_update_admission(self):
+        async def reserve():
+            data, _, writer = await self.client._call({"op": "prepare_update"})
+            writer.close()
+            return data["ready"]
+        self.assertTrue(await reserve())
+        self.assertFalse(await reserve())
+        with self.assertRaisesRegex(RuntimeError, "update in progress"):
+            await self.client.submit_chain(example())
+        self.service._handoff_until = 0
+        handle = await self.client.submit_chain(example())
+        self.assertFalse(await reserve())
+        self.models.release.set()
+        await handle.result()
+
     async def test_adapter_catalog_and_reference_recipe(self):
         catalog = await self.client.loras()
         self.assertEqual(catalog["adapters"], [])

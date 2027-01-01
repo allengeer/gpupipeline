@@ -67,7 +67,7 @@ echo "$version" > "$STAGE/VERSION"
 xcodebuild -project "$ROOT/SwiftClient/GPUPipelineDesktop.xcodeproj" \
   -scheme GPUPipelineDesktop -configuration Release -derivedDataPath "$ROOT/build/mac" \
   -destination 'platform=macOS,arch=arm64' ARCHS=arm64 CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
-  MARKETING_VERSION="$version" CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual build
+  SPARKLE_PUBLIC_KEY="${SPARKLE_PUBLIC_KEY:-}" MARKETING_VERSION="$version" CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual build
 APP=GPUPipelineDesktop.app
 ditto "$ROOT/build/mac/Build/Products/Release/$APP" "$STAGE/$APP"
 test -d "$STAGE/$APP/Contents/PlugIns/GPUPipelineWidget.appex"
@@ -87,12 +87,18 @@ cat > "$helper/Contents/Info.plist" <<PLIST
 <key>CFBundleName</key><string>GPU Pipeline Monitor</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
-<key>CFBundleVersion</key><string>11</string>
+<key>CFBundleVersion</key><string>13</string>
 <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict></plist>
 PLIST
+"$ROOT/scripts/embed_activation.sh" "$STAGE"
 case "${SIGNING_MODE:-development}" in
   development)
+    sparkle="$STAGE/$APP/Contents/Frameworks/Sparkle.framework"
+    for nested in "$sparkle"/Versions/B/XPCServices/*.xpc "$sparkle"/Versions/B/Updater.app "$sparkle"/Versions/B/Autoupdate; do
+      codesign --force --sign - --preserve-metadata=entitlements "$nested"
+    done
+    codesign --force --sign - "$sparkle"
     codesign --force --sign - "$helper"
     codesign --force --sign - --entitlements "$ROOT/SwiftClient/Sources/GPUWidgetHost/GPUPipelineDesktop.entitlements" "$STAGE/$APP"
     ;;

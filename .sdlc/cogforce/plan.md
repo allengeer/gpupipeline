@@ -1,0 +1,2 @@
+# Cogforce repository migration
+GitHub already reports cogforce/gpupipeline and cogforce/brews. Update Git remotes, wiki, documentation, Homebrew references, release checker, Sparkle feed and archive URL, and tests. Preserve app identity, existing signing keys, personal attribution and sponsorship. Apply shared fixes to main via PR and carry them into the local 0.9.0 branch. Rebuild and re-sign affected local artifacts. Verify links, tests, signing and isolated signed upgrade. No live daemon changes, production deployment or release publication.
