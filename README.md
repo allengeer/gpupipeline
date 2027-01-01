@@ -1,8 +1,8 @@
 # GPU Pipeline
 
-[0.9.0 release candidate](docs/release-0.9.0.md) · Upgrade steps, checkpoint support and measured render times
+**120 inference requests in 49.1% less time on M4 Max**
 
-**One Mac. Many AI apps. Fewer model reloads.**
+[0.9.0 release candidate](docs/release-0.9.0.md) · Upgrade steps, checkpoint support and measured render times
 
 <a href="https://github.com/cogforce/gpupipeline/wiki/Mixed-Queue-Experiment">
   <img width="100%" src="docs/benchmarks/robot-race.png" alt="A sweating old robot struggles with eight alternating blocks. The GPU Pipeline robot races ahead carrying four blue blocks on one tray and four orange blocks on the other.">
@@ -11,6 +11,8 @@
 GPU Pipeline gives your apps a shared queue for local AI inference on Apple Silicon. It can run jobs that use the model already in memory before switching models, while accounting for priority and how long each job has waited.
 
 In our [M4 Max retrieval benchmark](#retrieval-benchmark-on-apple-m4-max), GPU Pipeline completed the same 120 requests in **25.61 seconds instead of 50.35** by cutting model loads from 84 to 40 compared with first-in, first-out scheduling.
+
+**[See the benchmarks](https://github.com/cogforce/gpupipeline/wiki/Benchmarks)** · [Help us benchmark on different devices!](https://github.com/cogforce/gpupipeline/wiki/Benchmarks#help-us-benchmark-on-different-devices)
 
 ## Install with Homebrew
 
