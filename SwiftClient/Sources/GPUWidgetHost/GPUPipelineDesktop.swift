@@ -11,6 +11,104 @@ final class UpdateController: NSObject, NSApplicationDelegate, ObservableObject 
     private var timer: Timer?
     let installed = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
 
+    @Published var menu = MenuState()
+    private let client = MenuClient()
+    private var refreshing = false
+    private var generation = 0
+    private var updating: Bool { updater?.updater.sessionInProgress == true }
+
+    func refresh() {
+        guard !menu.changing, !refreshing else { return }
+        refreshing = true
+        let ticket = generation
+        Task {
+            defer { refreshing = false }
+            let response = try? await client.send(MenuRequest(action: "status"))
+            guard ticket == generation else { return }
+            menu.state = response?.state ?? "Unreachable"
+        }
+    }
+
+    func perform(_ action: String) {
+        guard menu.allows(action, updating: updating) else {
+            message("Service unavailable", "Wait for jobs or updates to finish, then reopen the menu.")
+            return
+        }
+        generation += 1
+        menu.changing = true
+        progress = action == "preview" ? "Scanning models…" : "Changing service…"
+        Task {
+            defer {
+                menu.changing = false
+                progress = nil
+                refresh()
+            }
+            do {
+                if action == "preview" {
+                    try await scan()
+                } else {
+                    menu.state = try await client.send(MenuRequest(action: action)).state ?? "Unreachable"
+                }
+            } catch {
+                message("GPU Pipeline", error.localizedDescription)
+            }
+        }
+    }
+
+    private func scan() async throws {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Scan"
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK else { return }
+        let roots = panel.urls.map(\.path)
+        let reply = try await client.send(MenuRequest(action: "preview", roots: roots))
+        let items = reply.items ?? []
+        let warning = reply.message ?? ""
+        guard !items.isEmpty else {
+            message("No new supported models", warning.isEmpty ? "Existing entries were kept." : warning)
+            return
+        }
+        let preview = NSAlert()
+        preview.messageText = "Review \(items.count) new item(s)"
+        preview.informativeText = "Choose one item to add. Rescan to add another.\n" + warning
+        let choices = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 420, height: 28))
+        for item in items {
+            choices.addItem(withTitle: "\(choices.numberOfItems + 1). \(item.name) · \(item.kind)")
+            choices.lastItem?.toolTip = item.path
+        }
+        preview.accessoryView = choices
+        preview.addButton(withTitle: "Review")
+        preview.addButton(withTitle: "Cancel")
+        guard preview.runModal() == .alertFirstButtonReturn else { return }
+        var selected = items[choices.indexOfSelectedItem]
+        let confirm = NSAlert()
+        confirm.messageText = "Add \(selected.name)?"
+        confirm.informativeText = selected.path + "\nConfirm the training family before saving."
+        let family = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 260, height: 28))
+        family.addItems(withTitles: selected.families)
+        confirm.accessoryView = family
+        confirm.addButton(withTitle: "Save")
+        confirm.addButton(withTitle: "Cancel")
+        guard confirm.runModal() == .alertFirstButtonReturn else { return }
+        selected.family = family.titleOfSelectedItem
+        let result = try await client.send(MenuRequest(action: "save", roots: roots, selection: selected))
+        if selected.kind == "checkpoint" {
+            let saved = NSAlert()
+            saved.messageText = result.message ?? "Checkpoint saved"
+            saved.informativeText = "Restart only when the service is idle. Running jobs will be protected."
+            saved.addButton(withTitle: "Later")
+            saved.addButton(withTitle: "Restart Service")
+            if saved.runModal() == .alertSecondButtonReturn {
+                menu.state = try await client.send(MenuRequest(action: "restart")).state ?? "Unreachable"
+            }
+        } else {
+            message("Model Library", result.message ?? "Saved")
+        }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         defaults.register(defaults: ["automaticUpdates": true])
         WidgetCenter.shared.reloadAllTimelines()
@@ -27,6 +125,10 @@ final class UpdateController: NSObject, NSApplicationDelegate, ObservableObject 
         if let key = Bundle.main.object(forInfoDictionaryKey: "SUPublicEDKey") as? String,
            Data(base64Encoded: key)?.count == 32 {
             updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+        }
+        refresh()
+        NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.refresh() }
         }
         check()
         timer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
@@ -62,6 +164,7 @@ final class UpdateController: NSObject, NSApplicationDelegate, ObservableObject 
     }
 
     func check(manual: Bool = false) {
+        guard !menu.changing else { return }
         guard let updater else {
             if manual { message("Updates disabled", "This build has no release verification key.") }
             return
@@ -119,12 +222,24 @@ struct GPUPipelineDesktopApp: App {
         MenuBarExtra {
             Button("About GPU Pipeline", systemImage: "info.circle") { updates.showAbout() }
             Divider()
+            Text("Service · " + (updates.menu.changing ? "Changing" : updates.menu.state))
+            Button("Start Service", systemImage: "play") { updates.perform("start") }
+                .disabled(updates.menu.state != "Stopped" || updates.menu.changing)
+            Button("Stop Service", systemImage: "stop") { updates.perform("stop") }
+                .disabled(updates.menu.state != "Ready" || updates.menu.changing)
+            Button("Restart Service", systemImage: "arrow.clockwise") { updates.perform("restart") }
+                .disabled(updates.menu.state != "Ready" || updates.menu.changing)
+            if updates.menu.state == "Busy" { Text("Wait for queued and active jobs to finish.") }
+            if updates.menu.state == "Unreachable" { Text("Check service.log and reopen this menu.") }
+            Divider()
+            Button("Rescan Models…", systemImage: "folder.badge.plus") { updates.perform("preview") }
+                .disabled(updates.menu.changing)
             Button("Monitor and Image Editor…", systemImage: "photo") { updates.openMonitor() }
             Button("Refresh desktop widgets", systemImage: "arrow.clockwise") {
                 WidgetCenter.shared.reloadAllTimelines()
             }
             Divider()
-            Button(updates.progress ?? "Check for Updates…", systemImage: "arrow.down.circle") { updates.check(manual: true) }
+            Button(updates.progress ?? "Check for Updates…", systemImage: "arrow.down.circle") { updates.check(manual: true) }.disabled(updates.menu.changing)
             Toggle("Check Automatically", isOn: $automaticUpdates)
             Divider()
             Button("Quit GPU Pipeline Widget", systemImage: "power") { NSApp.terminate(nil) }

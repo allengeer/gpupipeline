@@ -160,3 +160,124 @@ class AdapterDiscoveryTests(unittest.TestCase):
                     self.assertIsNone(inspect_adapter(path))
                 else:
                     self.assertEqual(inspect_adapter(path)["category"], "Pencil & sketch")
+
+
+class MenuTests(unittest.TestCase):
+    def setUp(self):
+        from gpu_pipeline import menu_scan as menu
+        import plistlib
+        self.menu = menu
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        root = Path(folder.name).resolve()
+        self.config = root / "config.json"
+        self.config.write_text('{"models": [], "custom": 5}')
+        self.folder = root / "models"
+        self.folder.mkdir()
+        self.roots = [str(self.folder)]
+        agent = root / "agent.plist"
+        agent.write_bytes(plistlib.dumps(dict(Label="com.gpupipeline.service",
+            ProgramArguments=[str(root / "service-venv/bin/gpu-pipeline"), "serve", "--config", str(self.config)])))
+        for key, value in (("HOME", root), ("AGENT", agent)):
+            change = patch.object(menu, key, value)
+            change.start()
+            self.addCleanup(change.stop)
+
+    def checkpoint(self):
+        path = self.folder / "demo.safetensors"
+        data = {k: dict(shape=[1, 768], data_offsets=[0, 1]) for k in (
+            "model.diffusion_model.attn2.to_k.weight", "first_stage_model.test", "cond_stage_model.test")}
+        header = json.dumps(data).encode()
+        path.write_bytes(struct.pack("<Q", len(header)) + header + b"x")
+        return path
+
+    def test_preview_stale_and_backup(self):
+        path = self.checkpoint()
+        original = self.config.read_bytes()
+        scan = self.menu.checkpoints
+        item, = scan(self.config, self.roots)
+        self.assertEqual(original, self.config.read_bytes())
+        with self.assertRaises(ValueError):
+            scan(self.config, self.roots, dict(item, family="sdxl"))
+        selection = dict(item, family="sd15")
+        self.config.write_bytes(original + b" ")
+        with self.assertRaises(ValueError):
+            scan(self.config, self.roots, selection)
+        self.config.write_bytes(original)
+        path.write_bytes(path.read_bytes()[:-1])
+        with self.assertRaises(ValueError):
+            scan(self.config, self.roots, selection)
+        self.assertFalse(scan(self.config, self.roots))
+        self.checkpoint()
+        item, = scan(self.config, self.roots)
+        scan(self.config, self.roots, dict(item, family="sd15"))
+        self.assertFalse(scan(self.config, self.roots))
+        self.assertEqual(json.loads(self.config.read_text())["custom"], 5)
+        self.assertTrue(any(p.read_bytes() == original for p in self.config.parent.iterdir() if p.is_file()))
+
+    def test_offline_and_stale_lora(self):
+        self.checkpoint()
+        with patch.object(self.menu, "request", side_effect=ConnectionRefusedError):
+            result = self.menu.run(dict(action="preview", roots=self.roots))
+            self.assertIn("running service", result["message"])
+            self.assertEqual(len(result["items"]), 1)
+        with patch.object(self.menu, "request", side_effect=ValueError("Catalog changed")) as request:
+            with self.assertRaisesRegex(ValueError, "changed"):
+                self.menu.adapters(self.roots, dict(id="abc", revision="old"))
+            request.assert_called_once_with("loras", roots=self.roots, revision="old", changes=[{"id": "abc"}])
+
+    def test_busy_or_late_work_blocks_stop(self):
+        for state in ("Busy", "Unreachable", "Ready"):
+            with patch.object(self.menu, "state", return_value=state), \
+                    patch.object(self.menu, "request", return_value={"ready": False}), \
+                    patch.object(self.menu, "control") as ctl:
+                with self.assertRaises(ValueError):
+                    self.menu.transition("stop")
+                ctl.assert_not_called()
+
+    def test_restart_order_and_probe(self):
+        with patch.object(self.menu, "state", side_effect=["Ready", "Stopped", "Ready"]), \
+                patch.object(self.menu, "registered", return_value=True), \
+                patch.object(self.menu, "request", return_value={"ready": True}), \
+                patch.object(self.menu, "control") as ctl:
+            ctl.return_value.returncode = 0
+            self.assertEqual(self.menu.transition("restart"), "Ready")
+            self.assertEqual([call.args[0] for call in ctl.call_args_list], ["bootout", "bootstrap"])
+        with patch.object(self.menu, "registered", return_value=True), \
+                patch.object(self.menu, "request", return_value={"ok": False}), \
+                patch.object(self.menu.time, "sleep"):
+            with self.assertRaisesRegex(ValueError, "timed out"):
+                self.menu.wait_state({"Ready"})
+
+    def test_update_lock_blocks_duplicate_actions(self):
+        import fcntl
+        with (self.menu.HOME / "activation.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            with self.assertRaises(BlockingIOError):
+                self.menu.run(dict(action="stop"))
+
+    def test_adapter_preview_confirmation_and_partial_download(self):
+        from gpu_pipeline.loras import Catalog
+        catalog = Catalog([], self.config.parent / "loras.json")
+        data = {"__metadata__": {"ss_base_model_version": "sdxl"},
+                "layer.lora_down.weight": {"data_offsets": [0, 1]},
+                "layer.lora_up.weight": {"data_offsets": [1, 2]}}
+        header = json.dumps(data).encode()
+        path = self.folder / "texture.safetensors"
+        path.write_bytes(struct.pack("<Q", len(header)) + header + b"xy")
+        def local(op, **fields):
+            self.assertEqual(op, "loras")
+            return catalog.query(**fields)
+        with patch.object(self.menu, "request", side_effect=local):
+            items, _ = self.menu.adapters(self.roots)
+            self.assertEqual(len(items), 1)
+            self.assertFalse(catalog.path.exists())
+            original = path.read_bytes()
+            path.write_bytes(original[:-1])
+            self.assertFalse(self.menu.adapters(self.roots)[0])
+            with self.assertRaises(ValueError):
+                self.menu.adapters(self.roots, items[0])
+            path.write_bytes(original)
+            self.menu.adapters(self.roots, items[0])
+            self.assertFalse(self.menu.adapters(self.roots)[0])
+            self.assertEqual(len(json.loads(catalog.path.read_text())), 1)

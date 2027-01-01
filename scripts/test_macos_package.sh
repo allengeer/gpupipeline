@@ -1,10 +1,15 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/../dist/GPU-Pipeline-macos-arm64"
-export HOME="$(mktemp -d /tmp/gpu.XXXXXX)"
+export HOME="$(mktemp -d /private/tmp/gpu.XXXXXX)"
 old="wheels/gpu_pipeline-0.0.0-py3-none-any.whl"
 test ! -e "$old"
 trap 'rm -rf "$HOME"; rm -f "$old"' EXIT
+swiftc ../../SwiftClient/Sources/GPUWidgetHost/ServiceControls.swift ../../tests/ServiceControlsTests.swift -o "$HOME/menu-tests"
+"$HOME/menu-tests"
+xpc=GPUPipelineDesktop.app/Contents/XPCServices/ServiceControls.xpc
+test "$(plutil -extract XPCService.ServiceType raw "$xpc/Contents/Info.plist")" = Application
+codesign --verify --strict "$xpc"
 touch "$old"
 export GPU_PIPELINE_NO_LAUNCH=1
 ./install.sh
@@ -41,3 +46,26 @@ with subprocess.Popen(args, cwd="/") as service:
     finally:
         service.terminate()
 PY
+# Opt in only on a Mac with a GUI session. Never address the production label.
+if [[ "${GPU_PIPELINE_TEST_AGENT:-0}" == 1 ]]; then
+  "$support/service-venv/bin/python" - <<'PY'
+import os, plistlib, time, uuid
+from pathlib import Path
+from gpu_pipeline import menu_scan as menu
+assert str(Path.home()).startswith("/private/tmp/gpu.")
+agent = plistlib.loads(menu.AGENT.read_bytes())
+label = "com.gpupipeline.test." + uuid.uuid4().hex
+agent["Label"] = label
+agent["EnvironmentVariables"]["HOME"] = str(Path.home())
+menu.LABEL = menu.DOMAIN + "/" + label
+menu.AGENT = Path.home() / (label + ".plist")
+menu.AGENT.write_bytes(plistlib.dumps(agent))
+try:
+    for action, expected in [("start", "Ready"), ("restart", "Ready"), ("stop", "Stopped")]:
+        assert menu.run({"action": action})["state"] == expected
+    time.sleep(2)
+    assert menu.state() == "Stopped"
+finally:
+    menu.control("bootout", menu.LABEL)
+PY
+fi

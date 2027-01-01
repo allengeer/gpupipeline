@@ -9,16 +9,26 @@
 /* Begin PBXBuildFile section */
 		0262DCDE2AB9D09DA2860598 /* GPUPipelineWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 406BE18E719BAB5B47706866 /* GPUPipelineWidget.swift */; };
 		1376FD2A979088639C5587CB /* GPUPipelineClient in Frameworks */ = {isa = PBXBuildFile; productRef = A4204F40C0D9D592A7E72F33 /* GPUPipelineClient */; };
+		20F10952ED254809303BE9A9 /* ServiceControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0713CC566F91B6CF0C12C7A /* ServiceControls.swift */; };
 		2AC931A99A8EDD7A5AFA47E0 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 931AD829EEC66DA18D8FB347 /* Sparkle */; };
+		403ADB572A47844941C0C616 /* ServiceControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0713CC566F91B6CF0C12C7A /* ServiceControls.swift */; };
 		47EF93AAF1D8D8C39DD91CC3 /* GPUPipelineDesktop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B81B857F703E8C4804E3E02 /* GPUPipelineDesktop.swift */; };
 		4AA111A7C79AAE0E17DC4143 /* GPUPipelineWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 292DB4526077B28D0717FAB1 /* GPUPipelineWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		50EDAEBE3DEE6F4CF8ABCA48 /* GPUPipelineClient in Frameworks */ = {isa = PBXBuildFile; productRef = 572FE9C31DD8BF812C0D601B /* GPUPipelineClient */; };
 		7BBE97A2BBA43D8A5A26570E /* ReleaseCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E2C38C06A32E0BC1A96D2C1 /* ReleaseCheck.swift */; };
 		8FAF08C8EEB86569F80FFBF0 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 909A15087D1255F427A1BA5A /* Assets.xcassets */; };
+		9E3713D22CBAAE34A6C5EA85 /* ServiceControls.xpc in CopyFiles */ = {isa = PBXBuildFile; fileRef = A0DE3D5D1A176970FC031854 /* ServiceControls.xpc */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		E448793F3F18672E940552D4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D48E04AA206AD070D6661E74 /* Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		4773CD9570E1860A993B8608 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7250BC7B7F13F1609E54B39E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9F0EE88F7F6A80D4B02D2CBD;
+			remoteInfo = ServiceControls;
+		};
 		5E72DECD99698EE121F58864 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 7250BC7B7F13F1609E54B39E /* Project object */;
@@ -40,6 +50,16 @@
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AE5EBBB66B0D88A807B8521C /* CopyFiles */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/XPCServices";
+			dstSubfolderSpec = 16;
+			files = (
+				9E3713D22CBAAE34A6C5EA85 /* ServiceControls.xpc in CopyFiles */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -51,9 +71,11 @@
 		7633DC658FBA087A794AADD0 /* GPUPipelineDesktop.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = GPUPipelineDesktop.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8E2C38C06A32E0BC1A96D2C1 /* ReleaseCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReleaseCheck.swift; sourceTree = "<group>"; };
 		909A15087D1255F427A1BA5A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A0DE3D5D1A176970FC031854 /* ServiceControls.xpc */ = {isa = PBXFileReference; explicitFileType = "wrapper.xpc-service"; includeInIndex = 0; path = ServiceControls.xpc; sourceTree = BUILT_PRODUCTS_DIR; };
 		B43AA8767DB0A6F5AED7469A /* SwiftClient */ = {isa = PBXFileReference; lastKnownFileType = folder; name = SwiftClient; path = .; sourceTree = SOURCE_ROOT; };
 		C32494D0AED10C7C3073C958 /* GPUPipelineDesktop.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GPUPipelineDesktop.entitlements; sourceTree = "<group>"; };
 		D48E04AA206AD070D6661E74 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F0713CC566F91B6CF0C12C7A /* ServiceControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ServiceControls.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -95,6 +117,7 @@
 				C32494D0AED10C7C3073C958 /* GPUPipelineDesktop.entitlements */,
 				2B81B857F703E8C4804E3E02 /* GPUPipelineDesktop.swift */,
 				8E2C38C06A32E0BC1A96D2C1 /* ReleaseCheck.swift */,
+				F0713CC566F91B6CF0C12C7A /* ServiceControls.swift */,
 			);
 			path = GPUWidgetHost;
 			sourceTree = "<group>";
@@ -121,6 +144,7 @@
 			children = (
 				7633DC658FBA087A794AADD0 /* GPUPipelineDesktop.app */,
 				292DB4526077B28D0717FAB1 /* GPUPipelineWidget.appex */,
+				A0DE3D5D1A176970FC031854 /* ServiceControls.xpc */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -137,18 +161,38 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		9F0EE88F7F6A80D4B02D2CBD /* ServiceControls */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A0355305EA52A1B19CBF50B8 /* Build configuration list for PBXNativeTarget "ServiceControls" */;
+			buildPhases = (
+				5DCC8FBDD5C5C5AF4B1A8316 /* Generate XPC service metadata */,
+				C6022236551BD4E949036D27 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ServiceControls;
+			packageProductDependencies = (
+			);
+			productName = ServiceControls;
+			productReference = A0DE3D5D1A176970FC031854 /* ServiceControls.xpc */;
+			productType = "com.apple.product-type.xpc-service";
+		};
 		A5C0C5CBB43E89F2F800710F /* GPUPipelineDesktop */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 0EC2FB68D79CCAD250120B79 /* Build configuration list for PBXNativeTarget "GPUPipelineDesktop" */;
 			buildPhases = (
 				2656FCA9AA0476E0A5A7ABAB /* Sources */,
 				87B34531C8BD6AE94B2160B2 /* Resources */,
+				AE5EBBB66B0D88A807B8521C /* CopyFiles */,
 				73455E169BC05011081F0A4E /* Frameworks */,
 				8C321D2B7885891A9F927F98 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				97BF2ED642E944875617CA64 /* PBXTargetDependency */,
 				6C70C9A81BC0C0610EC8D432 /* PBXTargetDependency */,
 			);
 			name = GPUPipelineDesktop;
@@ -211,6 +255,7 @@
 			targets = (
 				A5C0C5CBB43E89F2F800710F /* GPUPipelineDesktop */,
 				F7E9356E0EFAC952F446705B /* GPUPipelineWidget */,
+				9F0EE88F7F6A80D4B02D2CBD /* ServiceControls */,
 			);
 		};
 /* End PBXProject section */
@@ -234,6 +279,28 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		5DCC8FBDD5C5C5AF4B1A8316 /* Generate XPC service metadata */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Generate XPC service metadata";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/ServiceInfo.plist",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "/usr/bin/plutil -create xml1 \"$SCRIPT_OUTPUT_FILE_0\"\n/usr/bin/plutil -insert XPCService -json '{\"ServiceType\":\"Application\",\"RunLoopType\":\"dispatch_main\"}' \"$SCRIPT_OUTPUT_FILE_0\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		2656FCA9AA0476E0A5A7ABAB /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -241,6 +308,15 @@
 			files = (
 				47EF93AAF1D8D8C39DD91CC3 /* GPUPipelineDesktop.swift in Sources */,
 				7BBE97A2BBA43D8A5A26570E /* ReleaseCheck.swift in Sources */,
+				20F10952ED254809303BE9A9 /* ServiceControls.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C6022236551BD4E949036D27 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				403ADB572A47844941C0C616 /* ServiceControls.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -259,6 +335,11 @@
 			isa = PBXTargetDependency;
 			target = F7E9356E0EFAC952F446705B /* GPUPipelineWidget */;
 			targetProxy = 5E72DECD99698EE121F58864 /* PBXContainerItemProxy */;
+		};
+		97BF2ED642E944875617CA64 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9F0EE88F7F6A80D4B02D2CBD /* ServiceControls */;
+			targetProxy = 4773CD9570E1860A993B8608 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -326,13 +407,32 @@
 			};
 			name = Debug;
 		};
+		137AB8609582BECF0FA73E45 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 14;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "$(DERIVED_FILE_DIR)/ServiceInfo.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.10.0;
+				PRODUCT_BUNDLE_IDENTIFIER = codes.lonestar.gpupipeline.controls;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = SERVICE_HELPER;
+				SWIFT_VERSION = 5.9;
+			};
+			name = Release;
+		};
 		15F7E4A9830FE0547C206ECD /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Sources/GPUWidgetHost/GPUPipelineDesktop.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				ENABLE_APP_SANDBOX = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Sources/GPUWidgetHost/HostInfo.plist;
@@ -342,7 +442,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.9.0;
+				MARKETING_VERSION = 0.10.0;
 				PRODUCT_BUNDLE_IDENTIFIER = codes.lonestar.gpupipeline;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.9;
@@ -354,7 +454,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Sources/GPUPipelineWidget/GPUPipelineWidget.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				ENABLE_APP_SANDBOX = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sources/GPUPipelineWidget/Info.plist;
@@ -364,7 +464,7 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.9.0;
+				MARKETING_VERSION = 0.10.0;
 				PRODUCT_BUNDLE_IDENTIFIER = codes.lonestar.gpupipeline.widget;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.9;
@@ -376,7 +476,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Sources/GPUPipelineWidget/GPUPipelineWidget.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				ENABLE_APP_SANDBOX = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sources/GPUPipelineWidget/Info.plist;
@@ -386,9 +486,28 @@
 					"@executable_path/../../../../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.9.0;
+				MARKETING_VERSION = 0.10.0;
 				PRODUCT_BUNDLE_IDENTIFIER = codes.lonestar.gpupipeline.widget;
 				SDKROOT = macosx;
+				SWIFT_VERSION = 5.9;
+			};
+			name = Debug;
+		};
+		39DE5DD288D869CF2EE4B4B7 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 14;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "$(DERIVED_FILE_DIR)/ServiceInfo.plist";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.10.0;
+				PRODUCT_BUNDLE_IDENTIFIER = codes.lonestar.gpupipeline.controls;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = SERVICE_HELPER;
 				SWIFT_VERSION = 5.9;
 			};
 			name = Debug;
@@ -399,7 +518,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Sources/GPUWidgetHost/GPUPipelineDesktop.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 13;
+				CURRENT_PROJECT_VERSION = 14;
 				ENABLE_APP_SANDBOX = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Sources/GPUWidgetHost/HostInfo.plist;
@@ -409,7 +528,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 0.9.0;
+				MARKETING_VERSION = 0.10.0;
 				PRODUCT_BUNDLE_IDENTIFIER = codes.lonestar.gpupipeline;
 				SDKROOT = macosx;
 				SWIFT_VERSION = 5.9;
@@ -489,6 +608,15 @@
 			buildConfigurations = (
 				01A6EBAC2E60059FA6C89657 /* Debug */,
 				F148B8B024568C963377D17A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A0355305EA52A1B19CBF50B8 /* Build configuration list for PBXNativeTarget "ServiceControls" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				39DE5DD288D869CF2EE4B4B7 /* Debug */,
+				137AB8609582BECF0FA73E45 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

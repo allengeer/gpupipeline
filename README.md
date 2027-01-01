@@ -2,6 +2,8 @@
 
 **120 inference requests in 49.1% less time on M4 Max**
 
+[0.10.0 development build](docs/release-0.10.0.md) · Menu bar service controls and model rescanning
+
 [0.9.0 release candidate](docs/release-0.9.0.md) · Upgrade steps, checkpoint support and measured render times
 
 <a href="https://github.com/cogforce/gpupipeline/wiki/Mixed-Queue-Experiment">
