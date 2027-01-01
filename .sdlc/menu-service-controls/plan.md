@@ -1,5 +1,5 @@
 # Plan: GPU Pipeline v0.10.0 (from spec.md 2027-01-01)
-Status: proposed
+Status: accepted by user in chat
 
 ## Files that change
 - SwiftClient/Sources/GPUWidgetHost/GPUPipelineDesktop.swift and new ServiceControls.swift
