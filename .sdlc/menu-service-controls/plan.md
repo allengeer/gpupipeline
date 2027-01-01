@@ -2,6 +2,7 @@
 Status: accepted by user in chat
 
 ## Files that change
+- scripts/sign_macos_payload.sh for the private XPC signing step (user requested continuation after options review)
 - SwiftClient/Sources/GPUWidgetHost/GPUPipelineDesktop.swift and new ServiceControls.swift
 - gpu_pipeline/discovery.py and new gpu_pipeline/menu_scan.py
 - tests/test_discovery.py, new tests/ServiceControlsTests.swift and scripts/test_macos_package.sh
