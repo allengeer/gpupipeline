@@ -321,8 +321,13 @@ def discover_cli(config: Path, roots: list[Path], apply: bool, sd_family=None, s
         return
     if _scan(roots, models) != preview:
         raise ValueError("model files changed after preview, rescan")
+    save_additions(config, original, catalog, additions)
+    print(f"Saved {config}. Restart GPU Pipeline to reload the model catalog.")
+
+
+def save_additions(config, original, catalog, additions):
     config.parent.mkdir(parents=True, exist_ok=True)
-    models.extend(additions)
+    catalog["models"].extend(additions)
     updated = (json.dumps(catalog, indent=2) + "\n").encode()
     temp = _private_file(config, updated, ".new-")
     try:
@@ -342,7 +347,6 @@ def discover_cli(config: Path, roots: list[Path], apply: bool, sd_family=None, s
                 os.replace(temp, config)
     finally:
         temp.unlink(missing_ok=True)
-    print(f"Saved {config}. Restart GPU Pipeline to reload the model catalog.")
 
 
 def inspect_adapter(path: Path) -> dict | None:
