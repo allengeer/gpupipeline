@@ -12,4 +12,13 @@ GitHub main remained c666637. The RAID menu modification updates the ownership l
 
 The desktop sandbox requires a private helper. The Xcode project builds an embedded XPC service from ServiceControls.swift. It delegates fixed actions to the installed menu_scan module and keeps the widget bridge read-only. The first sandbox probe failed lookup. Adding the XPCService dictionary fixed lookup. The existing installed v0.9.0 environment lacks menu_scan, so a full installed v0.10.0 menu click test remains open. Package smoke tests used a disposable HOME and agent.
 
-See docs/release-0.10.0.md for measured results. No human test sign-off or release approval recorded. The signing script needs an approved change to sign the XPC bundle before the outer app. Hold publication pending signing, notarization, installed menu testing and review.
+## Code review, round 1 · 4482ee7
+
+Standard depth. Two findings independently confirmed. Zero duplicates suppressed, zero rejected. Security found no new issue. No additional compliance requirements identified.
+
+- gpu_pipeline/menu_scan.py:132 — Important — Saving a checkpoint and deferring restart could break updater health and rollback checks. Compare saved names to live names before offering updates.
+- SwiftClient/Sources/GPUWidgetHost/GPUPipelineDesktop.swift:166 — Important — Updates while stopped could leave the app ahead of the service. Defer both manual and automatic checks until the service responds.
+
+Both fixes use the same update preflight. A sandboxed test client exercised the XPC helper with a temporary home, isolated label and synthetic files. It observed “Deferred Start” while stopped, “Deferred Restart” after saving, and “check_update Ready” after restart. It saved a LoRA, confirmed no duplicate candidates and stopped the test service. No live jobs were changed.
+
+With the compiled Swift integration harness enabled, python3 -m unittest discover -s tests -v reported “Ran 137 tests in 11.179s” and “OK”. The Swift release build reported “Build complete! (0.36 sec)”. The standalone tests printed “Release checks passed” and “Service control tests passed”. All three client regressions passed. No protected policy or reviewer configuration changed. See docs/release-0.10.0.md for benchmark limitations.

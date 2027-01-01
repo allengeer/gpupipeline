@@ -281,3 +281,20 @@ class MenuTests(unittest.TestCase):
             self.menu.adapters(self.roots, items[0])
             self.assertFalse(self.menu.adapters(self.roots)[0])
             self.assertEqual(len(json.loads(catalog.path.read_text())), 1)
+
+    def test_update_deferred_while_stopped_or_pending_restart(self):
+        check = {"action": "check_update"}
+        with patch.object(self.menu, "state", return_value="Stopped"), patch.object(self.menu, "request") as query:
+            with self.assertRaisesRegex(ValueError, "Start"):
+                self.menu.run(check)
+            query.assert_not_called()
+        with patch.object(self.menu, "state", return_value="Ready"), \
+                patch.object(self.menu, "request", return_value={"models": []}) as query:
+            self.assertEqual(self.menu.run(check)["state"], "Ready")
+            self.checkpoint()
+            item, = self.menu.checkpoints(self.config, self.roots)
+            self.menu.checkpoints(self.config, self.roots, dict(item, family="sd15"))
+            with self.assertRaisesRegex(ValueError, "Restart"):
+                self.menu.run(check)
+            query.return_value = {"models": [{"name": item["name"]}]}
+            self.assertEqual(self.menu.run(check)["state"], "Ready")

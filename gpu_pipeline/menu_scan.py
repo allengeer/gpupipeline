@@ -168,8 +168,17 @@ def run(data):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         if action in ("start", "restart", "stop"):
             return dict(state=transition(action))
-        roots = data["roots"]
         config = HOME / "config.json"
+        if action == "check_update":
+            current = state()
+            if current not in ("Ready", "Busy"):
+                raise ValueError("Start GPU Pipeline before checking for updates.")
+            saved = {m["name"] for m in json.loads(config.read_bytes()).get("models", [])}
+            active = {m["name"] for m in request("models")["models"]}
+            if saved != active:
+                raise ValueError("Restart the service to activate model changes before updating.")
+            return dict(state=current)
+        roots = data["roots"]
         if action == "preview":
             items = checkpoints(config, roots)
             try:

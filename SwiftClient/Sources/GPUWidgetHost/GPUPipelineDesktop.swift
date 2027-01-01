@@ -15,7 +15,8 @@ final class UpdateController: NSObject, NSApplicationDelegate, ObservableObject 
     private let client = MenuClient()
     private var refreshing = false
     private var generation = 0
-    private var updating: Bool { updater?.updater.sessionInProgress == true }
+    private var checkingService = false
+    private var updating: Bool { checkingService || updater?.updater.sessionInProgress == true }
 
     func refresh() {
         guard !menu.changing, !refreshing else { return }
@@ -169,13 +170,30 @@ final class UpdateController: NSObject, NSApplicationDelegate, ObservableObject 
             if manual { message("Updates disabled", "This build has no release verification key.") }
             return
         }
-        if manual {
-            updater.checkForUpdates(nil)
-        } else if defaults.bool(forKey: "automaticUpdates") {
+        guard !updating else { return }
+        if !manual {
+            guard defaults.bool(forKey: "automaticUpdates") else { return }
             if let last = defaults.object(forKey: "lastUpdateCheck") as? Date,
                Date().timeIntervalSince(last) < 21600 { return }
-            defaults.set(Date(), forKey: "lastUpdateCheck")
-            updater.updater.checkForUpdatesInBackground()
+        }
+        checkingService = true
+        Task {
+            defer { checkingService = false }
+            do {
+                let response = try await client.send(MenuRequest(action: "check_update"))
+                guard let state = response.state, ["Ready", "Busy"].contains(state) else {
+                    if manual { message("Update deferred", "Start the service and retry.") }
+                    return
+                }
+                if manual {
+                    updater.checkForUpdates(nil)
+                } else if defaults.bool(forKey: "automaticUpdates") {
+                    defaults.set(Date(), forKey: "lastUpdateCheck")
+                    updater.updater.checkForUpdatesInBackground()
+                }
+            } catch {
+                if manual { message("Update deferred", error.localizedDescription) }
+            }
         }
     }
 

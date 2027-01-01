@@ -1,10 +1,12 @@
 # GPU Pipeline 0.10.0 · build 14
 
-Local development build for Apple silicon Macs. Publication pending.
+Release candidate for Apple silicon Macs. Publication pending.
 
 ## Service controls
 
 Open the GPU Pipeline menu to check service status. **Stop Service** leaves the menu running and unloads the current user's agent until Start or the next login. **Restart Service** waits for shutdown and verifies the replacement over the service socket. **Quit GPU Pipeline Widget** only exits the desktop host.
+
+Automatic and manual update checks wait until the service is running and the saved model list matches the active one. If you saved a checkpoint and chose Later, restart before checking for updates.
 
 Wait for jobs and updates to finish before stopping. If the service becomes unreachable, check the installed agent and logs in `~/Library/Application Support/GPU Pipeline/logs`. Reopen the menu to refresh. After a failed handoff allow up to one minute for the reservation to expire. If the agent is stopped, use **Start Service**.
 
@@ -16,7 +18,7 @@ LoRAs require a running service. The service checks its catalog revision before 
 
 ## Local verification
 
-136 tests passed with the Swift integration test enabled. Release selection, menu state, all three client regressions, Swift release and Xcode desktop builds passed. A temporary install with an isolated launchd label passed start, restart, stop and KeepAlive checks. The live installation was left untouched.
+137 tests passed with the Swift integration test enabled. Release selection, menu state, all three client regressions, Swift release and Xcode desktop builds passed. A temporary install with an isolated launchd label passed start, restart, stop and KeepAlive checks. The live installation was left untouched.
 
 Two alternating runs per version used the CPU-only stories15M CI model, 84 measured calls per run, concurrency 1, 2 and 4. Each row reports median and p95 request latency in milliseconds and aggregate output tokens per second.
 
