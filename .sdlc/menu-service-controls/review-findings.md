@@ -22,3 +22,7 @@ Standard depth. Two findings independently confirmed. Zero duplicates suppressed
 Both fixes use the same update preflight. A sandboxed test client exercised the XPC helper with a temporary home, isolated label and synthetic files. It observed “Deferred Start” while stopped, “Deferred Restart” after saving, and “check_update Ready” after restart. It saved a LoRA, confirmed no duplicate candidates and stopped the test service. No live jobs were changed.
 
 With the compiled Swift integration harness enabled, python3 -m unittest discover -s tests -v reported “Ran 137 tests in 11.179s” and “OK”. The Swift release build reported “Build complete! (0.36 sec)”. The standalone tests printed “Release checks passed” and “Service control tests passed”. All three client regressions passed. No protected policy or reviewer configuration changed. See docs/release-0.10.0.md for benchmark limitations.
+
+## Code review, round 2 · 583f598
+
+The independent reviewer examined 4482ee7..583f598 at Standard depth. Both update issues were resolved. No new Bugs or Security findings, no additional compliance requirements, zero duplicates suppressed and no findings to send for verification. The signed payload passed strict nested signature verification and the disposable launch agent test. The sandboxed probe used the service operations directly rather than clicking the menu in the live installation. Human PR approval remains outstanding.
