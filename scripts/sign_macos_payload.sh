@@ -18,6 +18,8 @@ if [[ -d "$stage/runtimes" ]]; then
 fi
 helper="$app/Contents/Helpers/GPUPipelineMonitor.app"
 sign_code "$app/Contents/Helpers/PipelineActivation.app"
+sign_code "$app/Contents/XPCServices/ServiceControls.xpc"
+codesign --verify --strict -R='anchor apple generic and certificate leaf[subject.OU] = "Z4XV8FPRJF"' "$app/Contents/XPCServices/ServiceControls.xpc"
 sparkle="$app/Contents/Frameworks/Sparkle.framework"
 for nested in "$sparkle"/Versions/B/XPCServices/*.xpc "$sparkle"/Versions/B/Updater.app "$sparkle"/Versions/B/Autoupdate; do
   sign_code --preserve-metadata=entitlements "$nested"
